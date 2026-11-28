@@ -85,8 +85,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          $setup = Get-Item -LiteralPath "target/release/bundle/nsis/rsclip_${env:VERSION}_x64-setup.exe"
-          $msi = Get-Item -LiteralPath "target/release/bundle/msi/rsclip_${env:VERSION}_x64_en-US.msi"
+          $setup = Get-Item -LiteralPath "target/release/bundle/nsis/Umbra_${env:VERSION}_x64-setup.exe"
+          $msi = Get-Item -LiteralPath "target/release/bundle/msi/Umbra_${env:VERSION}_x64_en-US.msi"
           if ($setup.Length -le 0 -or $msi.Length -le 0) {
             throw 'Both installers must be present before publishing.'
           }
@@ -116,5 +116,5 @@ jobs:
             git push origin "refs/tags/$env:TAG"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release create $env:TAG $setup.FullName $msi.FullName --verify-tag --title "rsclip $env:TAG" --generate-notes
+          gh release create $env:TAG $setup.FullName $msi.FullName --verify-tag --title "Umbra $env:TAG" --generate-notes
           exit $LASTEXITCODE

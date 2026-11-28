@@ -39,6 +39,8 @@ pub struct Recorder {
   recovery: Recovery,
   snip: Option<crate::snip::Session>,
   feedback: mpsc::Sender<OverlayEvent>,
+  sharing: Option<crate::pulse::Sharing>,
+  sharing_error: String,
   pub notice: String,
   error: String,
   pub hotkey_error: String,
@@ -215,11 +217,28 @@ impl Recorder {
       recovery: Recovery::default(),
       snip: None,
       feedback,
+      sharing: None,
+      sharing_error: String::new(),
       notice: startup_warning.or(logging_warning).unwrap_or(notice),
       error: String::new(),
       hotkey_error: String::new(),
       hotkeys: json!({}),
     })
+  }
+
+  pub fn initialize_sharing(&mut self) {
+    match crate::pulse::Sharing::new(self.data.join("pulse-connection.dpapi")) {
+      Ok(sharing) => self.sharing = Some(sharing),
+      Err(error) => self.sharing_error = error.to_string(),
+    }
+  }
+
+  pub fn pulse_sharing(&self) -> Result<crate::pulse::Sharing> {
+    self.sharing.clone().with_context(|| self.sharing_error.clone())
+  }
+
+  pub fn pulse_state(&self) -> Value {
+    self.sharing.as_ref().map_or_else(|| json!({ "unavailable": self.sharing_error }), |sharing| sharing.state())
   }
 
   pub fn log_path(&self) -> PathBuf {
@@ -283,7 +302,7 @@ impl Recorder {
       .write(true)
       .create_new(true)
       .open(&test)
-      .context("rsclip cannot write to that folder")?;
+      .context("Umbra cannot write to that folder")?;
     drop(file);
     fs::remove_file(test)?;
     let mut general = self.general.clone();
@@ -735,6 +754,7 @@ impl Recorder {
       (" short", "Short clip saved")
     };
     let path = self.remux(parts, label)?;
+    if let Some(sharing) = &self.sharing { let _ = sharing.enqueue(&path, true); }
     self.feedback(notice, path, None);
     self.notice = notice.into();
     if self.general.save_sounds {
@@ -1228,6 +1248,8 @@ mod tests {
       recovery: Recovery::default(),
       snip: None,
       feedback,
+      sharing: None,
+      sharing_error: String::new(),
       notice: String::new(),
       error: String::new(),
       hotkey_error: String::new(),
@@ -1304,6 +1326,8 @@ mod tests {
       recovery: Recovery::default(),
       snip: None,
       feedback,
+      sharing: None,
+      sharing_error: String::new(),
       notice: String::new(),
       error: String::new(),
       hotkey_error: String::new(),

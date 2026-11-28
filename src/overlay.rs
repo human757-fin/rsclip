@@ -35,7 +35,7 @@ fn create_window(
 ) -> tauri::Result<tauri::WebviewWindow> {
   let origin = url.origin();
   let window = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
-    .title("rsclip capture feedback")
+    .title("Umbra capture feedback")
     .inner_size(312.0, 224.0)
     .decorations(false)
     .transparent(true)
@@ -62,7 +62,7 @@ pub fn setup(app: &AppHandle, url: tauri::Url, events: mpsc::Receiver<OverlayEve
       let event = match event {
         OverlayEvent::Show(event) => event,
         OverlayEvent::Status { title, show_overlay, stream_proof } => {
-          if let Some(tray) = app.tray_by_id("rsclip") { let _ = tray.set_tooltip(Some(format!("rsclip — {title}"))); }
+          if let Some(tray) = app.tray_by_id("umbra") { let _ = tray.set_tooltip(Some(format!("Umbra — {title}"))); }
           if !show_overlay { continue; }
           Feedback { title, stream_proof, source: None, cache: PathBuf::new(), next_segment: None }
         }

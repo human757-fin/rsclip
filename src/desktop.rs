@@ -10,18 +10,18 @@ use windows::{
 use windows_registry::CURRENT_USER;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const APP: &str = "rsclip";
+const APP: &str = "Umbra";
+const LEGACY_APP: &str = "rsclip";
 
 pub fn launches_on_login() -> bool {
   CURRENT_USER
     .open(RUN_KEY)
-    .and_then(|key| key.get_string(APP))
-    .is_ok()
+    .is_ok_and(|key| [APP, LEGACY_APP].iter().any(|name| key.get_string(name).is_ok()))
 }
 
 pub fn set_launch_on_login(enabled: bool) -> Result<()> {
   if enabled {
-    let exe = env::current_exe().context("Could not find the rsclip executable")?;
+    let exe = env::current_exe().context("Could not find the Umbra executable")?;
     let command = format!("\"{}\"", exe.display());
     let current = CURRENT_USER
       .open(RUN_KEY)
@@ -29,12 +29,13 @@ pub fn set_launch_on_login(enabled: bool) -> Result<()> {
     if current.as_deref().ok() != Some(command.as_str()) {
       CURRENT_USER.create(RUN_KEY)?.set_string(APP, command)?;
     }
-  } else if launches_on_login() {
-    CURRENT_USER
-      .options()
-      .write()
-      .open(RUN_KEY)?
-      .remove_value(APP)?;
+  }
+  if let Ok(key) = CURRENT_USER.open(RUN_KEY) {
+    for name in [LEGACY_APP, APP] {
+      if (name == LEGACY_APP || !enabled) && key.get_string(name).is_ok() {
+        CURRENT_USER.options().write().open(RUN_KEY)?.remove_value(name)?;
+      }
+    }
   }
   Ok(())
 }

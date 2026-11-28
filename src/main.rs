@@ -12,6 +12,8 @@ mod monitors;
 mod overlay;
 mod performance;
 mod playback;
+mod pulse;
+mod pulse_crypto;
 mod recorder;
 mod settings;
 mod snip;
@@ -39,20 +41,22 @@ fn main() {
   std::panic::set_hook(Box::new(move |info| { diagnostics::record("panic", &info.to_string()); default_hook(info); }));
   if let Err(error) = run() {
     diagnostics::record("startup", &format!("{error:#}"));
-    let message: Vec<_> = format!("rsclip could not start.\n\n{error:#}")
+    let message: Vec<_> = format!("Umbra could not start.\n\n{error:#}")
       .encode_utf16()
       .chain(Some(0))
       .collect();
-    unsafe { MessageBoxW(None, PCWSTR(message.as_ptr()), w!("rsclip"), MB_ICONERROR) };
+    unsafe { MessageBoxW(None, PCWSTR(message.as_ptr()), w!("Umbra"), MB_ICONERROR) };
   }
 }
 
 fn run() -> Result<()> {
   let Some(mut instance) = instance::Instance::acquire()? else { return Ok(()); };
   let (feedback, feedback_events) = mpsc::channel();
-  let recorder = Recorder::new(feedback)?;
+  let mut recorder = Recorder::new(feedback)?;
+  recorder.initialize_sharing();
   let start_hidden = recorder.starts_hidden() && !std::env::args().any(|arg| arg == "--show-window");
   let recorder = Arc::new(Mutex::new(recorder));
+  if let Ok(sharing) = recorder.lock().unwrap().pulse_sharing() { sharing.start_picker(&recorder); }
   maintenance::start(recorder.clone());
   let listener = TcpListener::bind(("127.0.0.1", 0))?;
   let host = listener.local_addr()?.to_string();
@@ -67,7 +71,7 @@ fn run() -> Result<()> {
     .setup(move |app| {
       let overlay_url = url.join("overlay.html")?;
       let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-        .title("rsclip")
+        .title("Umbra")
         .inner_size(1280.0, 840.0)
         .min_inner_size(620.0, 480.0)
         .visible(!start_hidden)
@@ -75,14 +79,14 @@ fn run() -> Result<()> {
         .theme(Some(Theme::Dark))
         .on_navigation(move |target| target.origin() == origin)
         .build()?;
-      let quit = MenuItem::with_id(app, "quit", "Quit rsclip", true, None::<&str>)?;
+      let quit = MenuItem::with_id(app, "quit", "Quit Umbra", true, None::<&str>)?;
       let menu = Menu::with_items(app, &[&quit])?;
       let icon = app
         .default_window_icon()
-        .context("Missing rsclip tray icon")?;
-      TrayIconBuilder::with_id("rsclip")
+        .context("Missing Umbra tray icon")?;
+      TrayIconBuilder::with_id("umbra")
         .icon(icon.clone())
-        .tooltip("rsclip")
+        .tooltip("Umbra")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {

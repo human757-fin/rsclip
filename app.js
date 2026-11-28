@@ -26,6 +26,8 @@ let editingKey;
 const keyButtons = new Map();
 let lastNotice;
 let busy = false;
+let pulseBusy = false;
+let lastPulseJobs = '';
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -161,6 +163,7 @@ function openFile(file) {
   $("download").download = file.name;
   $("timeline").hidden = $("export-control").hidden = $("compatible").hidden = video.hidden = !clip;
   $("compatible").disabled = false;
+  $("pulse-send").hidden = !clip;
   $("reveal-media").hidden = !clip;
   setPlaybackReady(false);
   $("image").hidden = clip;
@@ -207,6 +210,7 @@ async function refresh() {
   const response = await fetch("/api");
   const firstState = !state;
   state = await response.json();
+  renderPulseSharing();
   if (!settingsPage.hidden && !$("audio-options").hidden) renderMixer();
   if (firstState && videoSettingsVisible()) loadCaptureSettings();
   $("toggle").disabled = state.recording;
@@ -253,7 +257,7 @@ async function act(action, data = {}, onError = error => notice(error, true)) {
   busy = true;
   try {
     const response = await fetch("/api/" + action, {
-      method: "POST", headers: { "Content-Type": "application/json", "X-Rsclip-Token": state.token },
+      method: "POST", headers: { "Content-Type": "application/json", "X-Umbra-Token": state.token },
       body: JSON.stringify(data),
     });
     const result = await response.json();
@@ -397,7 +401,7 @@ async function showMonitorPreview() {
       try {
         const response = await fetch("/api/monitor-preview", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Rsclip-Token": state.token },
+          headers: { "Content-Type": "application/json", "X-Umbra-Token": state.token },
           body: JSON.stringify({ output }),
         });
         if (!response.ok) throw new Error((await response.json()).error);
@@ -434,7 +438,7 @@ function leaveVideoSettings() {
 
 function selectSettingsSection(section) {
   const wasVideo = videoSettingsVisible();
-  for (const tab of ["general", "video", "audio", "developer"]) {
+  for (const tab of ["general", "video", "audio", "pulse", "developer"]) {
     $(`settings-${tab}`).setAttribute("aria-pressed", tab === section);
     $(`${tab}-options`).hidden = tab !== section;
   }
@@ -443,9 +447,85 @@ function selectSettingsSection(section) {
   if (section === "audio" && state) renderMixer();
 }
 
-for (const section of ["general", "video", "audio", "developer"]) {
+for (const section of ["general", "video", "audio", "pulse", "developer"]) {
   $(`settings-${section}`).onclick = () => selectSettingsSection(section);
 }
+
+function renderPulseSharing() {
+  const pulse = state?.pulse || {};
+  const connected = Boolean(pulse.account);
+  $("pulse-account").textContent = connected ? `@${pulse.account} sends to ${pulse.target}.` : "Connect to Pulse and choose a chat for your clips.";
+  $("pulse-connect").hidden = connected || pulse.pairing;
+  $("pulse-connect").disabled = pulseBusy || Boolean(pulse.unavailable);
+  $("pulse-disconnect").hidden = !(connected || pulse.pairing);
+  $("pulse-disconnect").disabled = pulseBusy;
+  $("pulse-disconnect").textContent = connected ? "Disconnect" : "Cancel connection";
+  $("pulse-pairing-code").hidden = !pulse.code;
+  if ($("pulse-code").value !== (pulse.code || "")) $("pulse-code").value = pulse.code || "";
+  $("pulse-auto-row").hidden = !connected;
+  $("pulse-auto").disabled = pulseBusy;
+  $("pulse-auto").checked = Boolean(pulse.autoSend);
+  $("pulse-send").disabled = pulseBusy;
+  $("pulse-send").textContent = connected ? `Send to ${pulse.target}` : "Connect Pulse to send clips";
+  $("pulse-status").textContent = pulse.error || pulse.unavailable || pulse.notice || "";
+  const jobs = pulse.jobs || [];
+  $("pulse-activity").hidden = !jobs.length;
+  const signature = JSON.stringify(jobs);
+  if (lastPulseJobs === signature) return;
+  lastPulseJobs = signature;
+  $("pulse-jobs").replaceChildren(...jobs.map(job => {
+    const row = element("li", "", "pulse-job");
+    row.append(element("strong", job.name));
+    row.append(element("span", `${{ queued: "Queued", sending: "Sending", sent: "Sent", failed: "Failed" }[job.status]}${job.detail ? ` · ${job.detail}` : ""}`));
+    if (job.status === "failed") {
+      const retry = element("button", "Retry");
+      retry.type = "button";
+      retry.onclick = () => pulseAction("retry", { id: job.id });
+      row.append(retry);
+    }
+    return row;
+  }));
+}
+
+async function pulseAction(action, body = {}) {
+  if (pulseBusy || !state) return false;
+  pulseBusy = true;
+  renderPulseSharing();
+  try {
+    const response = await fetch(`/api/pulse/${action}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Umbra-Token": state.token }, body: JSON.stringify(body) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    state.pulse = result;
+    return true;
+  } catch (error) {
+    state.pulse = { ...state.pulse, error: error.message };
+    if (action === "send") notice(error.message, true);
+    return false;
+  } finally {
+    pulseBusy = false;
+    renderPulseSharing();
+  }
+}
+
+$("pulse-connect").onclick = () => pulseAction("connect");
+$("pulse-disconnect").onclick = () => pulseAction("disconnect");
+$("pulse-auto").onchange = event => pulseAction("auto", { enabled: event.target.checked });
+$("pulse-copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("pulse-code").value);
+    $("pulse-status").textContent = "Connection code copied.";
+  } catch {
+    $("pulse-code").select();
+    $("pulse-status").textContent = "Press Ctrl+C to copy the selected code.";
+  }
+};
+$("pulse-send").onclick = async () => {
+  if (!current) return;
+  if (!state?.pulse?.account) { showSettings(true); selectSettingsSection("pulse"); return; }
+  const name = current.name;
+  const target = state.pulse.target;
+  if (await pulseAction("send", { name })) notice(`Queued ${name} for ${target}.`);
+};
 
 let mixerSources = "";
 let mixerPresets = "";
@@ -661,7 +741,7 @@ async function setClipFullscreen(enabled) {
   try {
     const response = await fetch("/api/fullscreen", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Rsclip-Token": state.token },
+      headers: { "Content-Type": "application/json", "X-Umbra-Token": state.token },
       body: JSON.stringify({ enabled }),
     });
     const result = await response.json();
@@ -718,7 +798,7 @@ async function preparePlayback(file, force = false, gains, position = 0) {
   try {
     const response = await fetch("/api/prepare-playback", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Rsclip-Token": state.token },
+      headers: { "Content-Type": "application/json", "X-Umbra-Token": state.token },
       body: JSON.stringify({ name: file.name, force, gains, nativeHevc, position }),
     });
     const result = await response.json();
@@ -820,7 +900,7 @@ async function poll() {
   try {
     if (!busy) await refresh();
   } catch {
-    notice("rsclip is disconnected. Restart the launcher to reconnect.", true);
+    notice("Umbra is disconnected. Restart the launcher to reconnect.", true);
   }
   setTimeout(poll, document.hidden ? 5000 : 1800);
 }
@@ -895,7 +975,7 @@ $("clip-preset-load").onclick = () => {
 async function setShortcutListening(enabled) {
   try {
     const response = await fetch("/api/hotkey", {
-      method: "POST", headers: {"Content-Type": "application/json", "X-Rsclip-Token": state.token},
+      method: "POST", headers: {"Content-Type": "application/json", "X-Umbra-Token": state.token},
       body: JSON.stringify({action: "editing", enabled}), keepalive: true,
     });
     if (!response.ok) throw new Error((await response.json()).error);
@@ -920,7 +1000,7 @@ async function refreshMaintenance() {
 }
 async function maintenanceAction(action) {
   try {
-    const response = await fetch("/api/" + action, {method:"POST", headers:{"Content-Type":"application/json", "X-Rsclip-Token":state.token}, body:"{}"});
+    const response = await fetch("/api/" + action, {method:"POST", headers:{"Content-Type":"application/json", "X-Umbra-Token":state.token}, body:"{}"});
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
     refreshMaintenance();
@@ -966,7 +1046,7 @@ $("open-error-log").onclick = () => act("error-log");
 $("browse-error-log").onclick = () => act("browse-error-log");
 function saveClientError(message) {
   if (!state?.general?.errorLogging) return;
-  fetch("/api/client-error", {method:"POST", headers:{"Content-Type":"application/json", "X-Rsclip-Token":state.token}, body:JSON.stringify({message:String(message).slice(0,2000)}), keepalive:true}).catch(() => {});
+  fetch("/api/client-error", {method:"POST", headers:{"Content-Type":"application/json", "X-Umbra-Token":state.token}, body:JSON.stringify({message:String(message).slice(0,2000)}), keepalive:true}).catch(() => {});
 }
 window.addEventListener("error", event => saveClientError(event.message));
 window.addEventListener("unhandledrejection", event => saveClientError(event.reason?.stack || event.reason));
@@ -992,7 +1072,7 @@ function prefetchSection() {
   const next = playbackOffset + 12;
   if (next >= clipDuration || prefetchedSection === next) return;
   prefetchedSection = next;
-  fetch("/api/prepare-playback", {method:"POST", headers:{"Content-Type":"application/json", "X-Rsclip-Token":state.token}, body:JSON.stringify({name:current.name, force:true, gains:activePreviewGains, position:next})}).catch(() => {});
+  fetch("/api/prepare-playback", {method:"POST", headers:{"Content-Type":"application/json", "X-Umbra-Token":state.token}, body:JSON.stringify({name:current.name, force:true, gains:activePreviewGains, position:next})}).catch(() => {});
 }
 
 function fallbackPlayback() {

@@ -18,7 +18,8 @@ button, summary, a { cursor: pointer; }
 button:hover, summary:hover, a:hover { background: var(--raised); }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .top { min-height: 61px; padding: 9px 23px; display: flex; align-items: center; gap: 24px; background: var(--top); border-bottom: 1px solid #2d3036; }
-.brand { font-size: 19px; letter-spacing: -.045em; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 19px; letter-spacing: -.045em; }
+.brand img { display: block; flex: none; }
 nav, .tools, .actions { display: flex; align-items: center; gap: 10px; }
 #library-nav[inert] { visibility: hidden; }
 nav button, .status, .crumb button { border-color: transparent; background: transparent; color: var(--muted); }
@@ -211,6 +212,16 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border: 2px sol
 }
 
 .settings-tabs { margin-top: 10px; }
+.pulse-settings .storage-row, .settings-tabs { flex-wrap: wrap; }
+.pulse-settings .preference { margin-top: 18px; }
+.pulse-code { margin-top: 16px; }
+.pulse-code input { min-width: 0; flex: 1 1 290px; }
+#pulse-jobs { display: grid; gap: 8px; list-style: none; padding: 0; }
+.pulse-job { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
+.pulse-job strong { min-width: 0; }
+.pulse-job span { color: var(--muted); }
+#pulse-send { overflow-wrap: anywhere; }
+@media (max-width: 690px) { .pulse-job { grid-template-columns: 1fr auto; } .pulse-job span { grid-row: 2; } }
 .record-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 143px; white-space: nowrap; }
 .record-button span { width: 9px; height: 9px; border: 1px solid #ec565e; border-radius: 50%; }
 .record-button.recording span { background: #ec565e; border-radius: 2px; }

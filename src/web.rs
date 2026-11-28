@@ -107,6 +107,12 @@ fn handle(
       "text/css; charset=utf-8",
       include_bytes!("../app.css"),
     ),
+    (Some("GET"), "/umbra.svg") => respond(
+      &mut stream,
+      "200 OK",
+      "image/svg+xml",
+      include_bytes!("../icons/umbra.svg"),
+    ),
     (Some("GET"), "/overlay.html") => respond(
       &mut stream,
       "200 OK",
@@ -139,6 +145,7 @@ fn handle(
       let recorder = recorder.lock().unwrap();
       let mut state = recorder.state();
       state["token"] = json!(token);
+      state["pulse"] = recorder.pulse_state();
       state["ffmpegStatus"] = crate::maintenance::state()["ffmpeg"].clone();
       match recorder.files() {
         Ok(files) => {
@@ -240,7 +247,7 @@ fn handle(
       )
     }
     (Some("POST"), path) if path.starts_with("/api/") => {
-      if header("X-Rsclip-Token") != Some(token) {
+      if header("X-Umbra-Token") != Some(token) {
         return respond(&mut stream, "403 Forbidden", "text/plain", b"Invalid token");
       }
       let size = header("Content-Length")
@@ -265,6 +272,27 @@ fn handle(
           )
         }
       };
+      if let Some(action) = path.strip_prefix("/api/pulse/") {
+        let (sharing, file) = {
+          let recorder = recorder.lock().unwrap();
+          (recorder.pulse_sharing(), (action == "send").then(|| recorder.media_source(body["name"].as_str().unwrap_or_default())).flatten())
+        };
+        let result = sharing.and_then(|sharing| {
+          match action {
+            "connect" => sharing.connect()?,
+            "disconnect" => sharing.disconnect()?,
+            "auto" => sharing.set_auto(body["enabled"].as_bool().ok_or_else(|| anyhow::anyhow!("Choose whether to send new clips automatically."))?)?,
+            "send" => sharing.enqueue(&file.filter(|path| path.extension().is_some_and(|value| value == "mp4")).ok_or_else(|| anyhow::anyhow!("Choose a saved MP4 clip."))?, false)?,
+            "retry" => sharing.retry(body["id"].as_str().unwrap_or_default())?,
+            _ => anyhow::bail!("Unknown Pulse action."),
+          }
+          Ok(sharing.state())
+        });
+        return match result {
+          Ok(state) => send_json(&mut stream, "200 OK", state),
+          Err(error) => send_json(&mut stream, "400 Bad Request", json!({"error": error.to_string()})),
+        };
+      }
       if path == "/api/client-error" {
         crate::diagnostics::record("WebView", body["message"].as_str().unwrap_or("Unknown UI error"));
         return send_json(&mut stream, "200 OK", json!({}));
@@ -407,9 +435,9 @@ fn handle(
         let save_destination = path == "/api/browse-media";
         let current = recorder.lock().unwrap().media.clone();
         let title = if save_destination {
-          "Choose where rsclip saves media"
+          "Choose where Umbra saves media"
         } else {
-          "Choose an older folder to add to the rsclip library"
+          "Choose an older folder to add to the Umbra library"
         };
         let selected = desktop::choose_folder(&current, title);
         let mut recorder = recorder.lock().unwrap();

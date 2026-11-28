@@ -129,7 +129,7 @@ pub fn check_update() {
       let mut state = status().lock().unwrap();
       state["ready"] = json!(ready);
       state["update"] = json!(if ready {
-        format!("rsclip {version} is ready to install.")
+        format!("Umbra {version} is ready to install.")
       } else {
         "You're up to date.".into()
       });

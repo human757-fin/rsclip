@@ -29,7 +29,7 @@ impl Instance {
       };
       let exists = GetLastError() == ERROR_ALREADY_EXISTS;
       let handles = Arc::new(Handles { mutex, activate });
-      if exists { SetEvent(handles.activate).context("Could not activate the running rsclip")?; return Ok(None); }
+      if exists { SetEvent(handles.activate).context("Could not activate the running Umbra")?; return Ok(None); }
       Ok(Some(Self { handles, stop: Arc::new(AtomicBool::new(false)), worker: None }))
     }
   }
