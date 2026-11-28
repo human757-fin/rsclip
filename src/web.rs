@@ -284,7 +284,7 @@ fn handle(
             "auto" => sharing.set_auto(body["enabled"].as_bool().ok_or_else(|| anyhow::anyhow!("Choose whether to send new clips automatically."))?)?,
             "send" => sharing.enqueue(&file.filter(|path| path.extension().is_some_and(|value| value == "mp4")).ok_or_else(|| anyhow::anyhow!("Choose a saved MP4 clip."))?, false)?,
             "retry" => sharing.retry(body["id"].as_str().unwrap_or_default())?,
-            _ => anyhow::bail!("Unknown Pulse action."),
+            _ => anyhow::bail!("Unknown Umbra action."),
           }
           Ok(sharing.state())
         });
@@ -435,9 +435,9 @@ fn handle(
         let save_destination = path == "/api/browse-media";
         let current = recorder.lock().unwrap().media.clone();
         let title = if save_destination {
-          "Choose where Umbra saves media"
+          "Choose where Umbra Clips saves media"
         } else {
-          "Choose an older folder to add to the Umbra library"
+          "Choose an older folder to add to the Umbra Clips library"
         };
         let selected = desktop::choose_folder(&current, title);
         let mut recorder = recorder.lock().unwrap();

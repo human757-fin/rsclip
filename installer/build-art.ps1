@@ -60,7 +60,8 @@ function Draw-Sidebar($g, [int]$height) {
         }
         Draw-Mark $g 23 44 71
         $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
-        $g.DrawString('Umbra', $word, $white, 24, 122)
+        $g.DrawString('Umbra', $word, $white, 24, 120)
+        $g.DrawString('Clips', $word, $white, 24, 149)
     } finally {
         $g.Restore($clip)
         $gradient.Dispose(); $ring.Dispose(); $word.Dispose(); $white.Dispose()

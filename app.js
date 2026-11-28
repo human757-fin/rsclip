@@ -454,7 +454,7 @@ for (const section of ["general", "video", "audio", "pulse", "developer"]) {
 function renderPulseSharing() {
   const pulse = state?.pulse || {};
   const connected = Boolean(pulse.account);
-  $("pulse-account").textContent = connected ? `@${pulse.account} sends to ${pulse.target}.` : "Connect to Pulse and choose a chat for your clips.";
+  $("pulse-account").textContent = connected ? `@${pulse.account} sends to ${pulse.target}.` : "Connect to Umbra and choose a chat for your clips.";
   $("pulse-connect").hidden = connected || pulse.pairing;
   $("pulse-connect").disabled = pulseBusy || Boolean(pulse.unavailable);
   $("pulse-disconnect").hidden = !(connected || pulse.pairing);
@@ -466,7 +466,7 @@ function renderPulseSharing() {
   $("pulse-auto").disabled = pulseBusy;
   $("pulse-auto").checked = Boolean(pulse.autoSend);
   $("pulse-send").disabled = pulseBusy;
-  $("pulse-send").textContent = connected ? `Send to ${pulse.target}` : "Connect Pulse to send clips";
+  $("pulse-send").textContent = connected ? `Send to ${pulse.target}` : "Connect Umbra to send clips";
   $("pulse-status").textContent = pulse.error || pulse.unavailable || pulse.notice || "";
   const jobs = pulse.jobs || [];
   $("pulse-activity").hidden = !jobs.length;
@@ -900,7 +900,7 @@ async function poll() {
   try {
     if (!busy) await refresh();
   } catch {
-    notice("Umbra is disconnected. Restart the launcher to reconnect.", true);
+    notice("Umbra Clips is disconnected. Restart the launcher to reconnect.", true);
   }
   setTimeout(poll, document.hidden ? 5000 : 1800);
 }

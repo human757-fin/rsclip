@@ -1,4 +1,4 @@
-name: Windows release
+name: Umbra Clips Windows release
 
 on:
   push:
@@ -85,11 +85,16 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          $setup = Get-Item -LiteralPath "target/release/bundle/nsis/Umbra_${env:VERSION}_x64-setup.exe"
-          $msi = Get-Item -LiteralPath "target/release/bundle/msi/Umbra_${env:VERSION}_x64_en-US.msi"
-          if ($setup.Length -le 0 -or $msi.Length -le 0) {
+          $setupBundle = Get-Item -LiteralPath "target/release/bundle/nsis/Umbra Clips_${env:VERSION}_x64-setup.exe"
+          $msiBundle = Get-Item -LiteralPath "target/release/bundle/msi/Umbra Clips_${env:VERSION}_x64_en-US.msi"
+          if ($setupBundle.Length -le 0 -or $msiBundle.Length -le 0) {
             throw 'Both installers must be present before publishing.'
           }
+          $publish = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'umbra-clips-installers') -Force
+          $setup = Copy-Item -LiteralPath $setupBundle.FullName -Destination (Join-Path $publish.FullName "UmbraClips_${env:VERSION}_x64-setup.exe") -PassThru
+          $msi = Copy-Item -LiteralPath $msiBundle.FullName -Destination (Join-Path $publish.FullName "UmbraClips_${env:VERSION}_x64_en-US.msi") -PassThru
+          # The 0.3.25 updater requests the old asset name.
+          $legacySetup = Copy-Item -LiteralPath $setupBundle.FullName -Destination (Join-Path $publish.FullName "Umbra_${env:VERSION}_x64-setup.exe") -PassThru
 
           $existingTag = git tag --list $env:TAG
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -98,13 +103,13 @@ jobs:
             if ($LASTEXITCODE -eq 0) {
               $release = $release | ConvertFrom-Json
               if (!$release.isDraft) {
-                if ($setup.Name -notin $release.assets.name -or $msi.Name -notin $release.assets.name) {
+                if (@($setup, $msi, $legacySetup).Where({ $_.Name -notin $release.assets.name }).Count) {
                   throw "$env:TAG is published but its installers are incomplete."
                 }
                 Write-Output "$env:TAG is already published with both installers."
                 exit 0
               }
-              gh release upload $env:TAG $setup.FullName $msi.FullName --clobber
+              gh release upload $env:TAG $setup.FullName $msi.FullName $legacySetup.FullName --clobber
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               gh release edit $env:TAG --draft=false
               exit $LASTEXITCODE
@@ -116,5 +121,5 @@ jobs:
             git push origin "refs/tags/$env:TAG"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release create $env:TAG $setup.FullName $msi.FullName --verify-tag --title "Umbra $env:TAG" --generate-notes
+          gh release create $env:TAG $setup.FullName $msi.FullName $legacySetup.FullName --verify-tag --title "Umbra Clips $env:TAG" --generate-notes
           exit $LASTEXITCODE

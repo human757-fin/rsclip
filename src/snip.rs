@@ -159,7 +159,7 @@ fn select(folder: &Path, cancel: Arc<AtomicBool>, stream_proof: bool) -> Result<
       ensure!(RegisterClassW(&class) != 0, "Could not register screenshot selector");
       let selected = (|| -> Result<Option<Area>> {
         let (left, top, width, height) = { let s = state.borrow(); (s.left,s.top,s.width,s.height) };
-        let window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW,PCWSTR(name.as_ptr()),w!("Umbra screenshot"),WS_POPUP,
+        let window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW,PCWSTR(name.as_ptr()),w!("Umbra Clips screenshot"),WS_POPUP,
           left,top,width,height,None,None,instance,Some((&state as *const RefCell<Selector>).cast()))?;
         if stream_proof { let _ = SetWindowDisplayAffinity(window,WDA_EXCLUDEFROMCAPTURE); }
         let _ = ShowWindow(window,SW_SHOW);

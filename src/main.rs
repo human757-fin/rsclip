@@ -41,11 +41,11 @@ fn main() {
   std::panic::set_hook(Box::new(move |info| { diagnostics::record("panic", &info.to_string()); default_hook(info); }));
   if let Err(error) = run() {
     diagnostics::record("startup", &format!("{error:#}"));
-    let message: Vec<_> = format!("Umbra could not start.\n\n{error:#}")
+    let message: Vec<_> = format!("Umbra Clips could not start.\n\n{error:#}")
       .encode_utf16()
       .chain(Some(0))
       .collect();
-    unsafe { MessageBoxW(None, PCWSTR(message.as_ptr()), w!("Umbra"), MB_ICONERROR) };
+    unsafe { MessageBoxW(None, PCWSTR(message.as_ptr()), w!("Umbra Clips"), MB_ICONERROR) };
   }
 }
 
@@ -71,7 +71,7 @@ fn run() -> Result<()> {
     .setup(move |app| {
       let overlay_url = url.join("overlay.html")?;
       let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-        .title("Umbra")
+        .title("Umbra Clips")
         .inner_size(1280.0, 840.0)
         .min_inner_size(620.0, 480.0)
         .visible(!start_hidden)
@@ -79,14 +79,14 @@ fn run() -> Result<()> {
         .theme(Some(Theme::Dark))
         .on_navigation(move |target| target.origin() == origin)
         .build()?;
-      let quit = MenuItem::with_id(app, "quit", "Quit Umbra", true, None::<&str>)?;
+      let quit = MenuItem::with_id(app, "quit", "Quit Umbra Clips", true, None::<&str>)?;
       let menu = Menu::with_items(app, &[&quit])?;
       let icon = app
         .default_window_icon()
-        .context("Missing Umbra tray icon")?;
+        .context("Missing Umbra Clips tray icon")?;
       TrayIconBuilder::with_id("umbra")
         .icon(icon.clone())
-        .tooltip("Umbra")
+        .tooltip("Umbra Clips")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {

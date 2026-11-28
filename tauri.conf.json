@@ -1,7 +1,7 @@
 {
-  "productName": "Umbra",
-  "mainBinaryName": "Umbra",
-  "version": "0.3.25",
+  "productName": "Umbra Clips",
+  "mainBinaryName": "UmbraClips",
+  "version": "0.3.26",
   "identifier": "app.rsclip.desktop",
   "app": {
     "windows": []
@@ -19,7 +19,7 @@
         "uninstallerHeaderImage": "installer/nsis-uninstall-header.bmp",
         "installerIcon": "installer/setup.ico",
         "uninstallerIcon": "installer/uninstall.ico",
-        "startMenuFolder": "Umbra"
+        "startMenuFolder": "Umbra Clips"
       },
       "wix": {
         "upgradeCode": "fcbebc3e-4b6a-5412-a2b1-bd6495708afe",

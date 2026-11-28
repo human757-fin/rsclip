@@ -10,18 +10,18 @@ use windows::{
 use windows_registry::CURRENT_USER;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const APP: &str = "Umbra";
-const LEGACY_APP: &str = "rsclip";
+const APP: &str = "Umbra Clips";
+const LEGACY_APPS: [&str; 2] = ["rsclip", "Umbra"];
 
 pub fn launches_on_login() -> bool {
   CURRENT_USER
     .open(RUN_KEY)
-    .is_ok_and(|key| [APP, LEGACY_APP].iter().any(|name| key.get_string(name).is_ok()))
+    .is_ok_and(|key| std::iter::once(APP).chain(LEGACY_APPS).any(|name| key.get_string(name).is_ok()))
 }
 
 pub fn set_launch_on_login(enabled: bool) -> Result<()> {
   if enabled {
-    let exe = env::current_exe().context("Could not find the Umbra executable")?;
+    let exe = env::current_exe().context("Could not find the Umbra Clips executable")?;
     let command = format!("\"{}\"", exe.display());
     let current = CURRENT_USER
       .open(RUN_KEY)
@@ -31,8 +31,8 @@ pub fn set_launch_on_login(enabled: bool) -> Result<()> {
     }
   }
   if let Ok(key) = CURRENT_USER.open(RUN_KEY) {
-    for name in [LEGACY_APP, APP] {
-      if (name == LEGACY_APP || !enabled) && key.get_string(name).is_ok() {
+    for name in LEGACY_APPS.into_iter().chain((!enabled).then_some(APP)) {
+      if key.get_string(name).is_ok() {
         CURRENT_USER.options().write().open(RUN_KEY)?.remove_value(name)?;
       }
     }

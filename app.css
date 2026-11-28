@@ -18,7 +18,7 @@ button, summary, a { cursor: pointer; }
 button:hover, summary:hover, a:hover { background: var(--raised); }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .top { min-height: 61px; padding: 9px 23px; display: flex; align-items: center; gap: 24px; background: var(--top); border-bottom: 1px solid #2d3036; }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 19px; letter-spacing: -.045em; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 19px; letter-spacing: -.045em; white-space: nowrap; }
 .brand img { display: block; flex: none; }
 nav, .tools, .actions { display: flex; align-items: center; gap: 10px; }
 #library-nav[inert] { visibility: hidden; }

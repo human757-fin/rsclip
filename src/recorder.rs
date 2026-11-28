@@ -302,7 +302,7 @@ impl Recorder {
       .write(true)
       .create_new(true)
       .open(&test)
-      .context("Umbra cannot write to that folder")?;
+      .context("Umbra Clips cannot write to that folder")?;
     drop(file);
     fs::remove_file(test)?;
     let mut general = self.general.clone();

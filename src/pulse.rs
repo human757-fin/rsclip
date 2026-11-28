@@ -123,7 +123,7 @@ impl Sharing {
       || origin.fragment().is_some()
     {
       bail!(
-        "Set UMBRA_PULSE_URL to a Pulse HTTPS origin, or an HTTP loopback origin for development."
+        "Set UMBRA_PULSE_URL to an Umbra HTTPS origin, or an HTTP loopback origin for development."
       );
     }
     let client = Client::builder()
@@ -143,10 +143,10 @@ impl Sharing {
         {
           state.connection = Some(connection)
         }
-        _ => state.notice = "Connect to Pulse again to send clips.".into(),
+        _ => state.notice = "Connect to Umbra again to send clips.".into(),
       },
       Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-        state.notice = "Umbra could not read the Pulse connection.".into()
+        state.notice = "Umbra Clips could not read the Umbra connection.".into()
       }
       Err(_) => {}
     }
@@ -189,7 +189,7 @@ impl Sharing {
   pub fn connect(&self) -> Result<()> {
     let mut state = self.0.state.lock().unwrap();
     if state.connection.is_some() || state.pairing.is_some() {
-      bail!("Disconnect or cancel the current Pulse connection first.");
+      bail!("Disconnect or cancel the current Umbra connection first.");
     }
     let operation = Uuid::new_v4();
     state.pairing = Some(Pairing {
@@ -225,7 +225,7 @@ impl Sharing {
     let id = started["id"]
       .as_str()
       .filter(|&id| valid_hex(id, 32))
-      .context("Pulse did not return a valid Umbra pairing.")?;
+      .context("Umbra did not return a valid Umbra Clips pairing.")?;
     let code = hex(&secret);
     let mut url = self.0.origin.clone();
     url.query_pairs_mut().append_pair("umbra", id);
@@ -241,9 +241,9 @@ impl Sharing {
       };
       pairing.code = Some(format!("{id}.{code}"));
       state.notice = if open_browser(&url) {
-        "Approve the connection in Pulse."
+        "Approve the connection in the Umbra chat app."
       } else {
-        "Open Pulse and paste the connection code under Sign-in security."
+        "Open Umbra and paste the connection code under Sign-in security."
       }
       .into();
     }
@@ -267,7 +267,7 @@ impl Sharing {
         continue;
       }
       let approval: Approval =
-        serde_json::from_value(response).context("Pulse returned an invalid Umbra connection.")?;
+        serde_json::from_value(response).context("Umbra returned an invalid Umbra Clips connection.")?;
       let Grant {
         link_id,
         token,
@@ -283,7 +283,7 @@ impl Sharing {
         || !valid_hex(target_id, 32)
         || *expires_at <= chrono::Utc::now().timestamp_millis()
       {
-        bail!("Pulse returned an invalid Umbra connection.");
+        bail!("Umbra returned an invalid Umbra Clips connection.");
       }
       let aad = format!(
         "pulse-umbra-pairing-v1:{id}:{}:{user_id}:{target_id}",
@@ -291,22 +291,22 @@ impl Sharing {
       );
       let mut ciphertext = STANDARD
         .decode(&approval.sealed.ciphertext)
-        .context("Invalid Pulse connection data.")?;
+        .context("Invalid Umbra connection data.")?;
       let nonce = STANDARD
         .decode(&approval.sealed.iv)
         .ok()
         .and_then(|bytes| bytes.try_into().ok())
-        .context("Invalid Pulse connection data.")?;
+        .context("Invalid Umbra connection data.")?;
       let keys: BTreeMap<String, String> =
         serde_json::from_slice(decrypt(&secret, nonce, &aad, &mut ciphertext)?)
-          .context("Invalid Pulse connection keys.")?;
+          .context("Invalid Umbra connection keys.")?;
       if !(2..=100).contains(&keys.len())
         || !keys.contains_key(user_id)
         || keys.iter().any(|(member, key)| {
           !valid_hex(member, 32) || !STANDARD.decode(key).is_ok_and(|key| key.len() == 32)
         })
       {
-        bail!("Pulse returned invalid clip encryption keys.");
+        bail!("Umbra returned invalid clip encryption keys.");
       }
       let connection = Connection {
         origin: self.0.origin.as_str().into(),
@@ -334,7 +334,7 @@ impl Sharing {
       state.pairing = None;
       return Ok(());
     }
-    bail!("The Pulse connection expired. Start again in Umbra.");
+    bail!("The Umbra connection expired. Start again in Umbra Clips.");
   }
 
   pub fn disconnect(&self) -> Result<()> {
@@ -342,7 +342,7 @@ impl Sharing {
     if state.connection.is_some() {
       if let Err(error) = fs::remove_file(&self.0.storage) {
         if error.kind() != std::io::ErrorKind::NotFound {
-          return Err(error).context("Could not clear the saved Pulse connection.");
+          return Err(error).context("Could not clear the saved Umbra connection.");
         }
       }
     }
@@ -350,9 +350,9 @@ impl Sharing {
     state.pairing = None;
     state.jobs.clear();
     state.notice = if previous.is_some() {
-      "Disconnected from Pulse."
+      "Disconnected from Umbra."
     } else {
-      "Pulse connection cancelled."
+      "Umbra connection cancelled."
     }
     .into();
     if let Some(previous) = previous {
@@ -367,7 +367,7 @@ impl Sharing {
         {
           let mut state = worker.0.state.lock().unwrap();
           if state.connection.is_none() && state.pairing.is_none() {
-            state.notice = "Disconnected in Umbra. Open Pulse → Settings → Sign-in security to remove the server connection.".into();
+            state.notice = "Disconnected in Umbra Clips. Open Umbra → Settings → Sign-in security to remove the server connection.".into();
           }
         }
       });
@@ -380,7 +380,7 @@ impl Sharing {
     let connection = state
       .connection
       .as_mut()
-      .context("Connect a Pulse account first.")?;
+      .context("Connect an Umbra account first.")?;
     let mut updated = connection.clone();
     updated.auto_send = enabled;
     self.store(&updated)?;
@@ -410,10 +410,10 @@ impl Sharing {
     let connection = state
       .connection
       .as_ref()
-      .context("Connect Pulse from Umbra settings first.")?;
+      .context("Connect Umbra from Umbra Clips settings first.")?;
     if let Some((link_id, request_id)) = remote {
       if connection.grant.link_id != link_id {
-        bail!("Umbra disconnected from Pulse.");
+        bail!("Umbra Clips disconnected from Umbra.");
       }
       if state.jobs.iter().any(|job| job.id == request_id) {
         return Ok(());
@@ -433,8 +433,8 @@ impl Sharing {
       .count()
       >= MAX_QUEUE
     {
-      state.notice = "The Pulse upload queue is full. This clip was saved locally.".into();
-      bail!("The Pulse upload queue is full.");
+      state.notice = "The Umbra upload queue is full. This clip was saved locally.".into();
+      bail!("The Umbra upload queue is full.");
     }
     if state.jobs.len() >= 12 {
       if let Some(index) = state
@@ -555,28 +555,28 @@ impl Sharing {
     command: &Value,
   ) -> Result<Value> {
     let command: Envelope =
-      serde_json::from_value(command.clone()).context("Invalid Pulse clip request.")?;
+      serde_json::from_value(command.clone()).context("Invalid Umbra clip request.")?;
     let nonce = STANDARD
       .decode(command.iv)
       .ok()
       .and_then(|bytes| bytes.try_into().ok())
-      .context("Invalid Pulse clip request.")?;
+      .context("Invalid Umbra clip request.")?;
     let mut bytes = STANDARD
       .decode(command.ciphertext)
-      .context("Invalid Pulse clip request.")?;
+      .context("Invalid Umbra clip request.")?;
     let aad = format!(
       "pulse-umbra-library-v1:{}:{id}:request",
       connection.grant.link_id
     );
     let command: Value = serde_json::from_slice(decrypt(key, nonce, &aad, &mut bytes)?)
-      .context("Invalid Pulse clip request.")?;
+      .context("Invalid Umbra clip request.")?;
     match command["action"].as_str() {
       Some("list") => {
         let files = recorder
           .lock()
           .unwrap()
           .files()
-          .context("Could not read the Umbra library.")?;
+          .context("Could not read the Umbra Clips library.")?;
         let eligible = files.into_iter().filter(|file| {
           file["name"]
             .as_str()
@@ -605,11 +605,11 @@ impl Sharing {
           .lock()
           .unwrap()
           .media_source(name)
-          .context("That clip is no longer available in Umbra.")?;
+          .context("That clip is no longer available in Umbra Clips.")?;
         self.enqueue_inner(&path, false, Some((&connection.grant.link_id, id)))?;
         Ok(json!({ "queued": true }))
       }
-      _ => bail!("Invalid Pulse clip request."),
+      _ => bail!("Invalid Umbra clip request."),
     }
   }
 
@@ -665,7 +665,7 @@ impl Sharing {
     let mut file = File::open(path).context("That clip is no longer available.")?;
     let size = file.metadata()?.len();
     if !(12..=MAX_BYTES).contains(&size) {
-      bail!("Pulse accepts MP4 clips up to 750 MB.");
+      bail!("Umbra accepts MP4 clips up to 750 MB.");
     }
     let mut magic = [0; 12];
     file.read_exact(&mut magic)?;
@@ -762,7 +762,7 @@ impl Sharing {
       .as_ref()
       .is_some_and(|current| current.grant.link_id == connection.grant.link_id)
     {
-      bail!("Umbra disconnected from Pulse.");
+      bail!("Umbra Clips disconnected from Umbra.");
     }
     Ok(())
   }
@@ -774,15 +774,15 @@ impl Sharing {
         .0
         .origin
         .join(&format!("/api/umbra/{endpoint}"))
-        .expect("fixed Pulse API route"),
+        .expect("fixed Umbra API route"),
     )
   }
 
   fn store(&self, connection: &Connection) -> Result<()> {
     let encrypted = protect(&serde_json::to_vec(connection)?, true)?;
     let temp = self.0.storage.with_extension("tmp");
-    fs::write(&temp, encrypted).context("Could not save the Pulse connection.")?;
-    fs::rename(temp, &self.0.storage).context("Could not update the saved Pulse connection.")
+    fs::write(&temp, encrypted).context("Could not save the Umbra connection.")?;
+    fs::rename(temp, &self.0.storage).context("Could not update the saved Umbra connection.")
   }
 }
 
@@ -793,20 +793,20 @@ fn request(build: impl Fn() -> RequestBuilder) -> Result<Value> {
         let status = response.status();
         if !status.is_server_error() || attempt == 2 {
           let body: Value = serde_json::from_reader(response.take(256 * 1024))
-            .context("Pulse returned an unexpected response.")?;
+            .context("Umbra returned an unexpected response.")?;
           if !status.is_success() {
             bail!(
               "{}",
               body["error"]
                 .as_str()
-                .unwrap_or("Pulse rejected the request.")
+                .unwrap_or("Umbra rejected the request.")
             );
           }
           return Ok(body);
         }
       }
       Err(_) if attempt == 2 => {
-        bail!("Could not reach Pulse. Check your connection and try again.")
+        bail!("Could not reach Umbra. Check your connection and try again.")
       }
       Err(_) => {}
     }
@@ -848,7 +848,7 @@ fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>> {
     if encrypt {
       CryptProtectData(
         &input,
-        w!("Umbra Pulse clip sharing"),
+        w!("Umbra Clips sharing"),
         None,
         None,
         None,
@@ -868,7 +868,7 @@ fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>> {
     }
     .map_err(|_| {
       anyhow!(
-        "Windows could not {} the Pulse connection.",
+        "Windows could not {} the Umbra connection.",
         if encrypt { "protect" } else { "read" }
       )
     })?;

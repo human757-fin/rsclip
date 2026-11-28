@@ -32,7 +32,7 @@ pub fn record(context: &str, message: &str) {
       fs::rename(&log.path, &first)?;
     }
     let mut file = OpenOptions::new().create(true).append(true).open(&log.path)?;
-    writeln!(file, "{} [Umbra {}] {}", chrono::Utc::now().to_rfc3339(), env!("CARGO_PKG_VERSION"), message)
+    writeln!(file, "{} [Umbra Clips {}] {}", chrono::Utc::now().to_rfc3339(), env!("CARGO_PKG_VERSION"), message)
   })();
   // Logging failures must never interrupt capture or recursively log themselves.
   if result.is_ok() { log.last = message; log.since = Some(Instant::now()); }

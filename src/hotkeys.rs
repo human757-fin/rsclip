@@ -178,7 +178,7 @@ impl Hotkeys {
       .enumerate()
       .any(|(other, current)| other != index && *current == binding)
     {
-      bail!("{} is already assigned in Umbra.", binding.label());
+      bail!("{} is already assigned in Umbra Clips.", binding.label());
     }
     if self.bindings[index] == binding && self.ids[index].is_some() {
       return Ok(());

@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Umbra</title>
+<title>Umbra Clips</title>
 <link rel="icon" href="/umbra.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
 <script defer src="/app.js"></script>
 </head>
 <body>
 <header class="top">
-  <strong class="brand"><img src="/umbra.svg" width="30" height="30" alt="">Umbra</strong>
+  <strong class="brand"><img src="/umbra.svg" width="30" height="30" alt="">Umbra Clips</strong>
   <nav id="library-nav" aria-label="Library"><button id="clips" aria-pressed="true">Clips</button><button id="shots" aria-pressed="false">Screenshots</button></nav>
   <div class="tools">
-    <div class="performance" role="group" aria-label="Umbra process usage">
-      <span title="Share of total CPU capacity used by Umbra and its child processes">CPU <b id="perf-cpu">&#8212;</b></span>
-      <span title="Combined resident memory for Umbra and its child processes">RAM <b id="perf-ram">&#8212;</b></span>
-      <span title="Usage of the busiest GPU engine for Umbra and its child processes">GPU <b id="perf-gpu">&#8212;</b></span>
+    <div class="performance" role="group" aria-label="Umbra Clips process usage">
+      <span title="Share of total CPU capacity used by Umbra Clips and its child processes">CPU <b id="perf-cpu">&#8212;</b></span>
+      <span title="Combined resident memory for Umbra Clips and its child processes">RAM <b id="perf-ram">&#8212;</b></span>
+      <span title="Usage of the busiest GPU engine for Umbra Clips and its child processes">GPU <b id="perf-gpu">&#8212;</b></span>
     </div>
     <button id="toggle" class="status"><span></span><b>Start replay buffer</b></button>
     <button id="record" class="record-button" type="button"><span aria-hidden="true"></span><b>Record</b></button>
@@ -45,23 +45,23 @@
       <button id="settings-general" type="button" aria-pressed="true">General</button>
       <button id="settings-video" type="button" aria-pressed="false">Video</button>
       <button id="settings-audio" type="button" aria-pressed="false">Audio</button>
-      <button id="settings-pulse" type="button" aria-pressed="false">Pulse</button>
+      <button id="settings-pulse" type="button" aria-pressed="false">Umbra</button>
       <button id="settings-developer" type="button" aria-pressed="false">Developer</button>
     </nav>
     <section id="pulse-options" class="settings-section pulse-settings" aria-labelledby="pulse-title" hidden>
-      <h2 id="pulse-title">Pulse clip sharing</h2>
-      <p id="pulse-account">Connect to Pulse and choose a chat for your clips.</p>
+      <h2 id="pulse-title">Umbra clip sharing</h2>
+      <p id="pulse-account">Connect to Umbra and choose a chat for your clips.</p>
       <div class="storage-row">
-        <button id="pulse-connect" type="button">Sign in with Pulse</button>
+        <button id="pulse-connect" type="button">Sign in with Umbra</button>
         <button id="pulse-disconnect" type="button" hidden>Disconnect</button>
       </div>
       <div id="pulse-pairing-code" class="pulse-code" hidden>
         <label for="pulse-code">Connection code</label>
         <div class="storage-row"><input id="pulse-code" type="text" readonly><button id="pulse-copy" type="button">Copy</button></div>
-        <p>You can paste this code into Pulse Settings → Sign-in security.</p>
+        <p>You can paste this code into Umbra Settings → Sign-in security.</p>
       </div>
       <label class="preference" id="pulse-auto-row" hidden>
-        <span class="preference-copy"><strong>Automatically send new replay clips</strong><small>Each short or long replay you save goes to the selected chat, including when Umbra runs in the tray.</small></span>
+        <span class="preference-copy"><strong>Automatically send new replay clips</strong><small>Each short or long replay you save goes to the selected chat, including when Umbra Clips runs in the tray.</small></span>
         <span class="switch"><input id="pulse-auto" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></span>
       </label>
       <p id="pulse-status" role="status" aria-live="polite"></p>
@@ -114,11 +114,11 @@
             <h2 id="startup-title">Startup</h2>
           </header>
           <label class="preference">
-            <span class="preference-copy"><strong>Launch at Windows sign-in</strong><small>Open Umbra automatically when you log in.</small></span>
+            <span class="preference-copy"><strong>Launch at Windows sign-in</strong><small>Open Umbra Clips automatically when you log in.</small></span>
             <span class="switch"><input id="launchOnLogin" type="checkbox" role="switch" disabled><span class="switch-track" aria-hidden="true"></span></span>
           </label>
           <label class="preference">
-            <span class="preference-copy"><strong>Start the replay buffer</strong><small>Keep recent gameplay ready to save when Umbra opens.</small></span>
+            <span class="preference-copy"><strong>Start the replay buffer</strong><small>Keep recent gameplay ready to save when Umbra Clips opens.</small></span>
             <span class="switch"><input id="autoBuffer" type="checkbox" role="switch" disabled><span class="switch-track" aria-hidden="true"></span></span>
           </label>
           <label class="preference">
@@ -183,7 +183,7 @@
     <div class="workspace">
       <div class="preview"><video id="video" playsinline preload="auto"></video><img id="image" alt="Saved screenshot" hidden></div>
       <aside><h2>Details</h2><p id="playback-status" role="status" hidden></p><dl><div><dt>Size</dt><dd id="size"></dd></div><div><dt>Duration</dt><dd id="duration"></dd></div><div><dt>Resolution</dt><dd id="resolution"></dd></div></dl>
-        <section id="clip-mixer" hidden><h2>Clip audio</h2><div id="clip-channels"></div><p id="clip-mix-status" role="status"></p><button id="clip-preview" type="button">Preview mix</button><div class="storage-row"><input id="clip-preset-name" maxlength="48" placeholder="Preset name" aria-label="Clip audio preset name"><button id="clip-preset-save" type="button">Save preset</button></div><div class="storage-row"><select id="clip-presets" aria-label="Clip audio presets"></select><button id="clip-preset-load" type="button">Load</button></div></section><div class="file-actions"><div id="export-control" class="export-split"><button id="export">Export H.264 trim</button><details id="export-codecs"><summary aria-label="Choose export codec"><svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="panel" aria-label="Export codec"><button type="button" data-export-codec="h264" aria-pressed="true">H.264</button><button type="button" data-export-codec="hevc" aria-pressed="false">H.265 / HEVC</button><button type="button" data-export-codec="av1" aria-pressed="false">AV1</button></div></details></div><button id="compatible">Make H.264 copy</button><button id="pulse-send" type="button" hidden>Send to Pulse</button><button id="reveal-media" type="button">Show in File Explorer</button><a id="download" download>Download file</a></div>
+        <section id="clip-mixer" hidden><h2>Clip audio</h2><div id="clip-channels"></div><p id="clip-mix-status" role="status"></p><button id="clip-preview" type="button">Preview mix</button><div class="storage-row"><input id="clip-preset-name" maxlength="48" placeholder="Preset name" aria-label="Clip audio preset name"><button id="clip-preset-save" type="button">Save preset</button></div><div class="storage-row"><select id="clip-presets" aria-label="Clip audio presets"></select><button id="clip-preset-load" type="button">Load</button></div></section><div class="file-actions"><div id="export-control" class="export-split"><button id="export">Export H.264 trim</button><details id="export-codecs"><summary aria-label="Choose export codec"><svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="panel" aria-label="Export codec"><button type="button" data-export-codec="h264" aria-pressed="true">H.264</button><button type="button" data-export-codec="hevc" aria-pressed="false">H.265 / HEVC</button><button type="button" data-export-codec="av1" aria-pressed="false">AV1</button></div></details></div><button id="compatible">Make H.264 copy</button><button id="pulse-send" type="button" hidden>Send to Umbra</button><button id="reveal-media" type="button">Show in File Explorer</button><a id="download" download>Download file</a></div>
       </aside>
     </div>
     <div id="timeline">

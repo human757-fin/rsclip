@@ -1,12 +1,12 @@
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$headers = @{ 'User-Agent' = 'Umbra'; Accept = 'application/vnd.github+json' }
+$headers = @{ 'User-Agent' = 'Umbra Clips'; Accept = 'application/vnd.github+json' }
 $release = Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repos/human757-fin/rsclip/releases/latest' -TimeoutSec 30
 if ($release.draft -or $release.prerelease) { throw 'No stable release available.' }
 if ($release.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { throw 'Invalid release version.' }
 $version = $Matches[1]
 if ([version]$version -le [version]'__VERSION__') { exit 0 }
-$name = "Umbra_${version}_x64-setup.exe"
+$name = "UmbraClips_${version}_x64-setup.exe"
 $assets = @($release.assets | Where-Object name -eq $name)
 if ($assets.Count -ne 1) { throw 'The release has no Windows setup installer.' }
 $asset = $assets[0]
