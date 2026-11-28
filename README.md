@@ -44,6 +44,8 @@ sclip\media`. Existing installations can continue using their original media fol
 
 In **Settings → Umbra**, choose **Sign in with Umbra**, then approve the chat where Umbra Clips can send clips. You can also copy the code into **Umbra → Settings → Sign-in security** on the device with your existing Umbra encryption key.
 
+Enable **Trust all chats** when approving the connection to use the clip picker in any eligible Umbra chat. Choose a default chat for automatic replay saves and sending directly from the Umbra Clips editor. Disconnect and reconnect to change the scope of an existing connection.
+
 - Enable **Automatically send new replay clips** to share future short and long replay saves while Umbra Clips runs, including from the tray.
 - Open a clip in Umbra Clips to send it manually, or choose **Send from Umbra Clips** in the linked Umbra chat. The picker reads up to 100 recent MP4 names and sizes from the capture PC. Umbra Clips uploads the file you pick directly as an encrypted attachment.
 - Review uploads under **Recent transfers**. A failed upload can be retried there while Umbra Clips is running. Clips can be up to 750 MB.

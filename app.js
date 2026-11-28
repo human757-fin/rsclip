@@ -454,7 +454,9 @@ for (const section of ["general", "video", "audio", "pulse", "developer"]) {
 function renderPulseSharing() {
   const pulse = state?.pulse || {};
   const connected = Boolean(pulse.account);
-  $("pulse-account").textContent = connected ? `@${pulse.account} sends to ${pulse.target}.` : "Connect to Umbra and choose a chat for your clips.";
+  let scope = "Sign in to choose where you can share clips.";
+  if (connected) scope = pulse.allChats ? `@${pulse.account} · All chats · Default ${pulse.target}` : `@${pulse.account} · ${pulse.target}`;
+  $("pulse-account").textContent = scope;
   $("pulse-connect").hidden = connected || pulse.pairing;
   $("pulse-connect").disabled = pulseBusy || Boolean(pulse.unavailable);
   $("pulse-disconnect").hidden = !(connected || pulse.pairing);

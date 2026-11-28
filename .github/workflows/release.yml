@@ -93,8 +93,12 @@ jobs:
           $publish = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'umbra-clips-installers') -Force
           $setup = Copy-Item -LiteralPath $setupBundle.FullName -Destination (Join-Path $publish.FullName "UmbraClips_${env:VERSION}_x64-setup.exe") -PassThru
           $msi = Copy-Item -LiteralPath $msiBundle.FullName -Destination (Join-Path $publish.FullName "UmbraClips_${env:VERSION}_x64_en-US.msi") -PassThru
-          # The 0.3.25 updater requests the old asset name.
-          $legacySetup = Copy-Item -LiteralPath $setupBundle.FullName -Destination (Join-Path $publish.FullName "Umbra_${env:VERSION}_x64-setup.exe") -PassThru
+          # The 0.3.24 and 0.3.25 updaters request their original asset names.
+          $legacySetups = foreach ($prefix in @('rsclip', 'Umbra')) {
+            Copy-Item -LiteralPath $setupBundle.FullName -Destination (Join-Path $publish.FullName "${prefix}_${env:VERSION}_x64-setup.exe") -PassThru
+          }
+          $releaseFiles = @($setup, $msi) + @($legacySetups)
+          $uploadPaths = @($releaseFiles.FullName)
 
           $existingTag = git tag --list $env:TAG
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -103,13 +107,13 @@ jobs:
             if ($LASTEXITCODE -eq 0) {
               $release = $release | ConvertFrom-Json
               if (!$release.isDraft) {
-                if (@($setup, $msi, $legacySetup).Where({ $_.Name -notin $release.assets.name }).Count) {
+                if ($releaseFiles.Where({ $_.Name -notin $release.assets.name }).Count) {
                   throw "$env:TAG is published but its installers are incomplete."
                 }
                 Write-Output "$env:TAG is already published with both installers."
                 exit 0
               }
-              gh release upload $env:TAG $setup.FullName $msi.FullName $legacySetup.FullName --clobber
+              gh release upload $env:TAG @uploadPaths --clobber
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               gh release edit $env:TAG --draft=false
               exit $LASTEXITCODE
@@ -121,5 +125,5 @@ jobs:
             git push origin "refs/tags/$env:TAG"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release create $env:TAG $setup.FullName $msi.FullName $legacySetup.FullName --verify-tag --title "Umbra Clips $env:TAG" --generate-notes
+          gh release create $env:TAG @uploadPaths --verify-tag --title "Umbra Clips $env:TAG" --generate-notes
           exit $LASTEXITCODE

@@ -77,6 +77,8 @@ struct Grant {
   target_id: String,
   label: String,
   expires_at: i64,
+  #[serde(default)]
+  all_chats: bool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -107,6 +109,22 @@ struct Job {
   path: PathBuf,
   status: Status,
   detail: String,
+  destination: Option<Destination>,
+}
+
+#[derive(Clone, Deserialize)]
+struct Destination {
+  id: String,
+  fingerprint: String,
+  keys: BTreeMap<String, String>,
+}
+
+fn valid_clip_keys(keys: &BTreeMap<String, String>, user_id: &str) -> bool {
+  (1..=100).contains(&keys.len())
+    && keys.contains_key(user_id)
+    && keys.iter().all(|(member, key)| {
+      valid_hex(member, 32) && STANDARD.decode(key).is_ok_and(|key| key.len() == 32)
+    })
 }
 
 impl Sharing {
@@ -179,6 +197,7 @@ impl Sharing {
     json!({
       "account": connection.map(|connection| &connection.grant.username),
       "target": connection.map(|connection| &connection.grant.label),
+      "allChats": connection.is_some_and(|connection| connection.grant.all_chats),
       "autoSend": connection.is_some_and(|connection| connection.auto_send),
       "pairing": state.pairing.is_some(),
       "code": state.pairing.as_ref().and_then(|pairing| pairing.code.as_ref()),
@@ -220,7 +239,7 @@ impl Sharing {
     let started = request(|| {
       self
         .api(Method::POST, "pairings")
-        .json(&json!({"proofHash": sha256(proof.as_bytes())}))
+        .json(&json!({"proofHash": sha256(proof.as_bytes()), "supportsAllChats": true}))
     })?;
     let id = started["id"]
       .as_str()
@@ -266,8 +285,8 @@ impl Sharing {
       if response["pending"].as_bool() == Some(true) {
         continue;
       }
-      let approval: Approval =
-        serde_json::from_value(response).context("Umbra returned an invalid Umbra Clips connection.")?;
+      let approval: Approval = serde_json::from_value(response)
+        .context("Umbra returned an invalid Umbra Clips connection.")?;
       let Grant {
         link_id,
         token,
@@ -300,12 +319,7 @@ impl Sharing {
       let keys: BTreeMap<String, String> =
         serde_json::from_slice(decrypt(&secret, nonce, &aad, &mut ciphertext)?)
           .context("Invalid Umbra connection keys.")?;
-      if !(2..=100).contains(&keys.len())
-        || !keys.contains_key(user_id)
-        || keys.iter().any(|(member, key)| {
-          !valid_hex(member, 32) || !STANDARD.decode(key).is_ok_and(|key| key.len() == 32)
-        })
-      {
+      if !valid_clip_keys(&keys, user_id) {
         bail!("Umbra returned invalid clip encryption keys.");
       }
       let connection = Connection {
@@ -389,7 +403,7 @@ impl Sharing {
   }
 
   pub fn enqueue(&self, path: &Path, automatic: bool) -> Result<()> {
-    self.enqueue_inner(path, automatic, None)
+    self.enqueue_inner(path, automatic, None, None)
   }
 
   fn enqueue_inner(
@@ -397,6 +411,7 @@ impl Sharing {
     path: &Path,
     automatic: bool,
     remote: Option<(&str, &str)>,
+    destination: Option<Destination>,
   ) -> Result<()> {
     let mut state = self.0.state.lock().unwrap();
     if automatic
@@ -419,11 +434,19 @@ impl Sharing {
         return Ok(());
       }
     }
-    if state
-      .jobs
-      .iter()
-      .any(|job| job.path == path && matches!(job.status, Status::Queued | Status::Sending))
-    {
+    let default_target = connection.grant.target_id.as_str();
+    let target = destination
+      .as_ref()
+      .map_or(default_target, |target| target.id.as_str());
+    if state.jobs.iter().any(|job| {
+      let existing_target = job
+        .destination
+        .as_ref()
+        .map_or(default_target, |target| target.id.as_str());
+      job.path == path
+        && existing_target == target
+        && matches!(job.status, Status::Queued | Status::Sending)
+    }) {
       return Ok(());
     }
     if state
@@ -445,11 +468,12 @@ impl Sharing {
         state.jobs.remove(index);
       }
     }
-    if let Some(job) = state
-      .jobs
-      .iter_mut()
-      .find(|job| job.status == Status::Failed && job.path == path)
-    {
+    if let Some(job) = state.jobs.iter_mut().find(|job| {
+      remote.is_none()
+        && job.destination.is_none()
+        && job.status == Status::Failed
+        && job.path == path
+    }) {
       job.status = Status::Queued;
       job.detail.clear();
     } else {
@@ -462,6 +486,7 @@ impl Sharing {
         path: path.to_path_buf(),
         status: Status::Queued,
         detail: String::new(),
+        destination,
       });
     }
     let _ = self.0.wake.try_send(());
@@ -469,17 +494,25 @@ impl Sharing {
   }
 
   pub fn retry(&self, id: &str) -> Result<()> {
-    let path = self
-      .0
-      .state
-      .lock()
-      .unwrap()
+    let mut state = self.0.state.lock().unwrap();
+    if state
       .jobs
       .iter()
+      .filter(|job| matches!(job.status, Status::Queued | Status::Sending))
+      .count()
+      >= MAX_QUEUE
+    {
+      bail!("The Umbra upload queue is full.");
+    }
+    let job = state
+      .jobs
+      .iter_mut()
       .find(|job| job.id == id && job.status == Status::Failed)
-      .map(|job| job.path.clone())
       .context("That failed upload is no longer available.")?;
-    self.enqueue(&path, false)
+    job.status = Status::Queued;
+    job.detail.clear();
+    let _ = self.0.wake.try_send(());
+    Ok(())
   }
 
   pub fn start_picker(&self, recorder: &Arc<Mutex<Recorder>>) {
@@ -606,7 +639,25 @@ impl Sharing {
           .unwrap()
           .media_source(name)
           .context("That clip is no longer available in Umbra Clips.")?;
-        self.enqueue_inner(&path, false, Some((&connection.grant.link_id, id)))?;
+        let destination = command
+          .get("destination")
+          .map(|value| serde_json::from_value::<Destination>(value.clone()))
+          .transpose()
+          .context("Invalid clip destination. Reopen the clip picker.")?;
+        if destination.as_ref().is_some_and(|target| {
+          !connection.grant.all_chats
+            || !valid_hex(&target.id, 32)
+            || !valid_hex(&target.fingerprint, 64)
+            || !valid_clip_keys(&target.keys, &connection.grant.user_id)
+        }) {
+          bail!("Invalid clip destination. Reopen the clip picker.");
+        }
+        self.enqueue_inner(
+          &path,
+          false,
+          Some((&connection.grant.link_id, id)),
+          destination,
+        )?;
         Ok(json!({ "queued": true }))
       }
       _ => bail!("Invalid Umbra clip request."),
@@ -615,7 +666,7 @@ impl Sharing {
 
   fn process_queue(&self) {
     loop {
-      let (connection, id, path) = {
+      let (connection, id, path, destination) = {
         let mut state = self.0.state.lock().unwrap();
         let Some(connection) = state.connection.clone() else {
           return;
@@ -628,15 +679,21 @@ impl Sharing {
           return;
         };
         job.status = Status::Sending;
-        (connection, job.id.clone(), job.path.clone())
+        (
+          connection,
+          job.id.clone(),
+          job.path.clone(),
+          job.destination.clone(),
+        )
       };
-      let result = self.send(&connection, &id, &path);
+      let result = self.send(&connection, &id, &path, destination.as_ref());
       let mut state = self.0.state.lock().unwrap();
       if let Some(job) = state.jobs.iter_mut().find(|job| job.id == id) {
         match result {
           Ok(()) => {
             job.status = Status::Sent;
             job.detail.clear();
+            job.destination = None;
           }
           Err(error) => {
             job.status = Status::Failed;
@@ -647,7 +704,13 @@ impl Sharing {
     }
   }
 
-  fn send(&self, connection: &Connection, job_id: &str, path: &Path) -> Result<()> {
+  fn send(
+    &self,
+    connection: &Connection,
+    job_id: &str,
+    path: &Path,
+    destination: Option<&Destination>,
+  ) -> Result<()> {
     let clips = |method, suffix: &str| {
       self
         .api(method, &format!("clips/{suffix}"))
@@ -679,7 +742,11 @@ impl Sharing {
     let key = random::<32>()?;
     let chunk_count = size.div_ceil(CHUNK_SIZE as u64);
     let mut chunk_hashes = Vec::with_capacity(chunk_count as usize);
-    let registration = json!({ "id": id, "size": size, "ivPrefix": prefix_base64 });
+    let mut registration = json!({ "id": id, "size": size, "ivPrefix": prefix_base64 });
+    if let Some(destination) = destination {
+      registration["targetId"] = json!(destination.id);
+      registration["targetFingerprint"] = json!(destination.fingerprint);
+    }
     if request(|| clips(Method::POST, job_id).json(&registration))?["sent"].as_bool() == Some(true)
     {
       return Ok(());
@@ -730,7 +797,7 @@ impl Sharing {
     let metadata = json!({ "id": id, "name": name, "type": "video/mp4", "size": size, "chunkCount": chunk_count, "ivPrefix": prefix_base64, "chunkHashes": chunk_hashes, "clipKey": STANDARD.encode(key) });
     let content = format!("PULSE_ATTACHMENT_V2:{metadata}");
     let mut envelopes = BTreeMap::new();
-    for (member, key) in &connection.keys {
+    for (member, key) in destination.map_or(&connection.keys, |target| &target.keys) {
       let mut ids = [connection.grant.user_id.as_str(), member];
       ids.sort_unstable();
       let aad = format!("pulse-dm-v1:{}:{}", ids[0], ids[1]);
