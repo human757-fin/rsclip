@@ -70,7 +70,9 @@ jobs:
 
       - name: Test timeline selection
         if: steps.version.outputs.build == 'true'
-        run: node tests/timeline.cjs
+        run: |
+          node tests/timeline.cjs
+          node tests/library-scroll.cjs
 
       - name: Build NSIS and MSI
         if: steps.version.outputs.build == 'true'

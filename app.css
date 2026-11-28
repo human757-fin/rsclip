@@ -279,3 +279,5 @@ button:disabled { opacity: .55; cursor: default; }
 
 .diagnostics-files { padding: 4px 14px 14px; }
 .diagnostics-files #error-log-path { margin: 0 0 10px; }
+
+#app-version { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }

@@ -2463,13 +2463,14 @@ dependencies = [
 
 [[package]]
 name = "rsclip"
-version = "0.3.22"
+version = "0.3.24"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
  "chrono",
  "httparse",
  "percent-encoding",
+ "png",
  "rfd",
  "serde",
  "serde_json",

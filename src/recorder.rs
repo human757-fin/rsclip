@@ -37,6 +37,7 @@ pub struct Recorder {
   launch_on_login: bool,
   recording: Option<Recording>,
   recovery: Recovery,
+  snip: Option<crate::snip::Session>,
   feedback: mpsc::Sender<OverlayEvent>,
   pub notice: String,
   error: String,
@@ -79,7 +80,7 @@ fn desktop_capture_lost(log: &str) -> bool {
   log.contains("dxgi_error_access_lost")
     || log.contains("failed to enumerate dxgi output")
     || ((log.contains("ddagrab") || log.contains("dda "))
-      && (log.contains("releaseframe failed") || log.contains("acquirenextframe failed") || log.contains("887a0026")))
+      && (log.contains("desktop duplication access denied") || log.contains("releaseframe failed") || log.contains("acquirenextframe failed") || log.contains("887a0026")))
 }
 
 struct Recording {
@@ -212,6 +213,7 @@ impl Recorder {
       launch_on_login,
       recording: None,
       recovery: Recovery::default(),
+      snip: None,
       feedback,
       notice: startup_warning.or(logging_warning).unwrap_or(notice),
       error: String::new(),
@@ -560,6 +562,7 @@ impl Recorder {
   }
 
   pub fn shutdown(&mut self) {
+    self.snip = None;
     let _ = self.stop();
     if self.recording.is_some() && self.finish_recording(false).is_err() {
       return;
@@ -593,6 +596,20 @@ impl Recorder {
   }
 
   pub fn tick(&mut self) {
+    let selected = self.snip.as_ref().and_then(|snip| match snip.result.try_recv() {
+      Ok(result) => Some(result),
+      Err(mpsc::TryRecvError::Disconnected) => Some(Err(anyhow::anyhow!("Screenshot selector exited unexpectedly"))),
+      Err(mpsc::TryRecvError::Empty) => None,
+    });
+    if let Some(result) = selected {
+      self.snip = None;
+      match result {
+        Ok(Some(_path)) => { self.notice = "Screenshot saved".into(); if self.general.save_sounds { desktop::play_saved_sound(true); } }
+        Ok(None) => self.notice = "Screenshot cancelled".into(),
+        Err(error) => { self.notice = format!("Screenshot failed: {error:#}"); crate::diagnostics::record("screenshot", &self.notice); }
+      }
+    }
+
     let audio_events: Vec<_> = self.audio.as_ref().map(|a| a.events.try_iter().collect()).unwrap_or_default();
     for event in audio_events {
       let title = match event {
@@ -861,12 +878,9 @@ impl Recorder {
   }
 
   fn screenshot(&mut self) -> Result<()> {
-    let mut command = snapshot_command(self.settings.encoding.output, "");
-    command.args(["-update", "1"]);
-    Self::publish(&self.media, "png", "", command)?;
-    self.notice = "Screenshot saved".into();
-    if self.general.save_sounds {
-      desktop::play_saved_sound(true);
+    if self.snip.is_none() {
+      self.snip = Some(crate::snip::start(self.media.clone(), self.general.overlay_stream_proof)?);
+      self.notice = "Drag to select a screenshot area. Esc cancels.".into();
     }
     Ok(())
   }
@@ -1179,6 +1193,8 @@ mod tests {
   fn desktop_loss_classification_uses_the_primary_capture_error() {
     assert!(desktop_capture_lost("[Parsed_ddagrab_0] DDA ReleaseFrame failed!\nBufferSourceContext.pix_fmt requires hw_frames_ctx to be non-NULL!\nhevc_nvenc Could not open encoder before EOF"));
     assert!(desktop_capture_lost("DDA error ReleaseFrame failed!"));
+    assert!(desktop_capture_lost("[Parsed_ddagrab_0] Desktop duplication access denied\nError opening input: Operation not permitted"));
+    assert!(!desktop_capture_lost("Error opening output file: Operation not permitted"));
     assert!(desktop_capture_lost("[ddagrab] AcquireNextFrame failed: 887a0026"));
     assert!(desktop_capture_lost("Failed to enumerate DXGI output 1"));
     assert!(!desktop_capture_lost("Driver does not support the required nvenc API version"));
@@ -1210,6 +1226,7 @@ mod tests {
       launch_on_login: false,
       recording: None,
       recovery: Recovery::default(),
+      snip: None,
       feedback,
       notice: String::new(),
       error: String::new(),
@@ -1285,6 +1302,7 @@ mod tests {
       launch_on_login: false,
       recording: None,
       recovery: Recovery::default(),
+      snip: None,
       feedback,
       notice: String::new(),
       error: String::new(),

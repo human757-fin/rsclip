@@ -138,3 +138,14 @@ Desktop locks, display changes and capture-driver faults can still interrupt rec
 ### Delayed update check (0.3.22)
 
 The automatic update check waits 30 seconds after launch to give VPN/DNS connectivity time to initialize. Check for updates still runs immediately. A manual check during that delay replaces the scheduled startup check, avoiding a duplicate request. FFmpeg setup and capture startup are unchanged.
+
+
+### Screenshot area selection (0.3.23)
+
+Take screenshot and its editable global shortcut now open a native, frozen-desktop selection overlay across all monitors. Drag in any direction and release to save the selected area as a PNG in the screenshot/clip destination; Esc cancels without saving. Clicking without selecting a usable area lets you try again. Switching away or changing the display layout cancels the selector. Coordinates use physical pixels, including monitors left of/above the primary display. The selector follows the Stream-proof overlay setting.
+
+Selection runs on a separate worker thread and does not hold the recorder lock while you drag. Screenshot capture/PNG encoding no longer needs FFmpeg or another video encoder. Only one selector can be open, and its window, image buffers, temporary Esc hotkey and timer are released when finished. Closing rsclip cancels a pending selector. Interactive multi-monitor/DPI/fullscreen-game behavior still needs a live Windows check.
+
+### Library return and capture recovery (0.3.24)
+
+Returning from a clip or screenshot restores the library scroll position. Software settings show the installed version next to Check for updates. DDAGrab desktop-duplication access-denied failures now use the existing continued desktop recovery loop; capture resumes only when Windows permits desktop access again. Generic file-permission failures remain distinct.

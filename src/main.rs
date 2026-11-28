@@ -14,6 +14,7 @@ mod performance;
 mod playback;
 mod recorder;
 mod settings;
+mod snip;
 mod web;
 
 use anyhow::{Context, Result};

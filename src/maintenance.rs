@@ -18,7 +18,9 @@ fn status() -> &'static Mutex<Value> {
   })
 }
 pub fn state() -> Value {
-  status().lock().unwrap().clone()
+  let mut state = status().lock().unwrap().clone();
+  state["version"] = json!(env!("CARGO_PKG_VERSION"));
+  state
 }
 fn root() -> PathBuf {
   PathBuf::from(env::var_os("LOCALAPPDATA").unwrap_or_default())

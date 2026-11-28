@@ -4,6 +4,7 @@ const keyLabels = { save: "Save short clip", save_long: "Save long clip", toggle
 let state;
 let tab = "clips";
 let current;
+let libraryScroll = 0;
 let exportCodec = "h264";
 let clipGains = {};
 let clipChannels = [];
@@ -73,8 +74,8 @@ function renderLibrary() {
     const message = query ? "Try a different search." : tab === "clips"
       ? (shortcut?.registered ? `Start the replay buffer and press ${shortcut.label} to save a clip.`
         : "Start the replay buffer and select Save short.")
-      : (shortcut?.registered ? `Press ${shortcut.label} to capture your selected display.`
-        : "Select Take screenshot to capture your selected display.");
+      : (shortcut?.registered ? `Press ${shortcut.label} then drag to select an area.`
+        : "Select Take screenshot then drag to select an area.");
     empty.append(element("h2", query ? "No matches" : tab === "clips" ? "No clips yet" : "No screenshots yet"),
       element("p", message));
     groups.append(empty);
@@ -137,6 +138,7 @@ function updateTimeline() {
 }
 
 function openFile(file) {
+  if (!current) libraryScroll = window.scrollY;
   current = file;
   clipGains = {};
   clipChannels = [];
@@ -168,10 +170,12 @@ function openFile(file) {
   } else {
     $("image").src = path(file);
   }
-  $("back").focus();
+  $("back").focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function goBack() {
+  const restoreScroll = Boolean(current);
   current = undefined;
   playbackVersion++;
   clearTimeout(nativeFrameTimer);
@@ -182,6 +186,7 @@ function goBack() {
   $("image").removeAttribute("src");
   $("editor").hidden = true;
   $("library").hidden = false;
+  if (restoreScroll) window.scrollTo({ top: libraryScroll, behavior: "instant" });
 }
 
 function switchTab(next) {
@@ -909,6 +914,7 @@ async function refreshMaintenance() {
     $("maintenance-ffmpeg").textContent = status.ffmpeg;
     $("ffmpeg-install").disabled = Boolean(status.ffmpegBusy);
     $("maintenance-update").textContent = status.update;
+    $("app-version").textContent = status.version ? `v${status.version}` : "";
     $("update-install").hidden = !status.ready;
   } catch (_) {}
 }
