@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ 'User-Agent' = 'Umbra Clips'; Accept = 'application/vnd.github+json' }
-$release = Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repos/human757-fin/rsclip/releases/latest' -TimeoutSec 30
+$release = Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repositories/1452713584/releases/latest' -TimeoutSec 30
 if ($release.draft -or $release.prerelease) { throw 'No stable release available.' }
 if ($release.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { throw 'Invalid release version.' }
 $version = $Matches[1]
@@ -10,8 +10,9 @@ $name = "UmbraClips_${version}_x64-setup.exe"
 $assets = @($release.assets | Where-Object name -eq $name)
 if ($assets.Count -ne 1) { throw 'The release has no Windows setup installer.' }
 $asset = $assets[0]
-$url = "https://github.com/human757-fin/rsclip/releases/download/v$version/$name"
-if ($asset.browser_download_url -cne $url) { throw 'Unexpected installer source.' }
+$expectedUrls = foreach ($repository in @('umbra-clips', 'rsclip')) { "https://github.com/human757-fin/$repository/releases/download/v$version/$name" }
+$url = $asset.browser_download_url
+if ($url -cnotin $expectedUrls) { throw 'Unexpected installer source.' }
 if ($asset.digest -notmatch '^sha256:([a-fA-F0-9]{64})$') { throw 'GitHub did not provide a SHA256 digest. Update manually.' }
 $expected = $Matches[1]
 $root = Join-Path $env:LOCALAPPDATA 'rsclip\tools'

@@ -10,7 +10,7 @@ use std::{
   thread,
   time::{Duration, Instant},
 };
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 pub struct Feedback {
   pub title: &'static str,
@@ -23,7 +23,7 @@ pub struct Feedback {
 pub enum OverlayEvent {
   Show(Feedback),
   Disable,
-  Status { title: &'static str, show_overlay: bool, stream_proof: bool },
+  Status { title: &'static str, show_overlay: bool, stream_proof: bool, compact: bool },
 }
 
 fn create_window(
@@ -32,11 +32,13 @@ fn create_window(
   url: tauri::Url,
   initial: &str,
   stream_proof: bool,
+  compact: bool,
 ) -> tauri::Result<tauri::WebviewWindow> {
   let origin = url.origin();
+  let (width, height) = overlay_size(compact);
   let window = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
     .title("Umbra Clips capture feedback")
-    .inner_size(312.0, 224.0)
+    .inner_size(width, height)
     .decorations(false)
     .transparent(true)
     .visible(false)
@@ -52,21 +54,25 @@ fn create_window(
   Ok(window)
 }
 
+fn overlay_size(compact: bool) -> (f64, f64) {
+  if compact { (244.0, 56.0) } else { (312.0, 224.0) }
+}
+
 pub fn setup(app: &AppHandle, url: tauri::Url, events: mpsc::Receiver<OverlayEvent>) {
   let app = app.clone();
   thread::spawn(move || {
     let sequence = Arc::new(AtomicU64::new(0));
     let mut label = "capture-feedback-0".to_owned();
     for event in events {
-      let id = sequence.fetch_add(1, Ordering::Relaxed) + 1;
-      let event = match event {
-        OverlayEvent::Show(event) => event,
-        OverlayEvent::Status { title, show_overlay, stream_proof } => {
+      let (event, compact) = match event {
+        OverlayEvent::Show(event) => (event, false),
+        OverlayEvent::Status { title, show_overlay, stream_proof, compact } => {
           if let Some(tray) = app.tray_by_id("umbra") { let _ = tray.set_tooltip(Some(format!("Umbra Clips — {title}"))); }
           if !show_overlay { continue; }
-          Feedback { title, stream_proof, source: None, cache: PathBuf::new(), next_segment: None }
+          (Feedback { title, stream_proof, source: None, cache: PathBuf::new(), next_segment: None }, compact)
         }
         OverlayEvent::Disable => {
+          let id = sequence.fetch_add(1, Ordering::Relaxed) + 1;
           let previous = std::mem::replace(&mut label, format!("capture-feedback-{id}"));
           let handle = app.clone();
           let _ = app.run_on_main_thread(move || {
@@ -77,31 +83,41 @@ pub fn setup(app: &AppHandle, url: tauri::Url, events: mpsc::Receiver<OverlayEve
           continue;
         }
       };
+      let id = sequence.fetch_add(1, Ordering::Relaxed) + 1;
       let title = serde_json::to_string(event.title).unwrap();
       let stream_proof = event.stream_proof;
       let show_label = label.clone();
       let url = url.clone();
       dispatch(&app, &sequence, id, move |handle| {
         let script = format!(
-          "window.feedback = {{ id: {id}, title: {title}, image: '' }}; window.renderFeedback?.();"
+          "window.feedback = {{ id: {id}, title: {title}, image: '', compact: {compact} }}; window.renderFeedback?.();"
         );
         let window = if let Some(window) = handle.get_webview_window(&show_label) {
           let _ = window.eval(&script);
           window
         } else {
-          let Ok(window) = create_window(&handle, &show_label, url, &script, stream_proof) else {
+          let Ok(window) = create_window(&handle, &show_label, url, &script, stream_proof, compact) else {
             return;
           };
           window
         };
         if let Ok(Some(monitor)) = window.primary_monitor() {
-          if let Ok(size) = window.outer_size() {
-            let area = monitor.work_area();
-            let _ = window.set_position(PhysicalPosition::new(
+          let (width, height) = overlay_size(compact);
+          let scale = monitor.scale_factor();
+          let size = LogicalSize::new(width, height).to_physical::<u32>(scale);
+          let _ = window.set_size(size);
+          let area = monitor.work_area();
+          let margin = (16.0 * scale).round() as i32;
+          let position = if compact {
+            PhysicalPosition::new(area.position.x + (area.size.width as i32 - size.width as i32 - margin).max(0),
+              area.position.y + (area.size.height as i32 - size.height as i32 - margin).max(0))
+          } else {
+            PhysicalPosition::new(
               area.position.x + (area.size.width as i32 - size.width as i32) / 2,
               area.position.y,
-            ));
-          }
+            )
+          };
+          let _ = window.set_position(position);
         }
         let _ = window.show();
       });

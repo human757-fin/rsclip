@@ -50,7 +50,7 @@ Enable **Trust all chats** when approving the connection to use the clip picker 
 - Open a clip in Umbra Clips to send it manually, or choose **Send from Umbra Clips** in the linked Umbra chat. The picker reads up to 100 recent MP4 names and sizes from the capture PC. Umbra Clips uploads the file you pick directly as an encrypted attachment.
 - Review uploads under **Recent transfers**. A failed upload can be retried there while Umbra Clips is running. Clips can be up to 750 MB.
 
-Connect to a server running the Umbra chat app. For a self-hosted Umbra instance, start Umbra Clips with `UMBRA_PULSE_URL` set to the Umbra HTTPS origin. For loopback development, you can use an HTTP localhost origin.
+Umbra Clips connects to `https://umbra.solarfyi.dev`. For a self-hosted Umbra instance, set `UMBRA_URL` to the server's HTTPS origin before starting the recorder. For loopback development, you can use an HTTP localhost origin.
 
 ## Windows installers
 
@@ -77,7 +77,7 @@ Saved clips and recordings include a stereo playback mix and the isolated tracks
 
 When FFmpeg is missing, Umbra Clips downloads the Gyan essentials Windows build over HTTPS, verifies its publisher SHA256 checksum, and installs ffmpeg/ffprobe under `%LOCALAPPDATA%\rsclip\tools\ffmpeg`. No administrator rights or PATH changes are needed. The download runs in the background. Desktop capture and NVENC support are checked before installation; GPU compatibility checks still apply. The replay buffer starts when ready if enabled.
 
-At launch, Umbra Clips checks the latest stable GitHub Release from `human757-fin/rsclip`. A newer x64 NSIS installer downloads in the background and is checked against GitHub's SHA256 asset digest. General / Software offers Check for updates and Install update and restart. Stop manual recording before installing, Umbra Clips reopens automatically after successful installation. Network failures leave the installed app usable. Updates require a public repository with a published NSIS asset and GitHub digest; no GitHub credentials are stored.
+At launch, Umbra Clips checks the latest stable GitHub release from `human757-fin/umbra-clips`. A newer x64 NSIS installer downloads in the background and is checked against GitHub's SHA256 asset digest. Use **Settings → General → Software** to check for updates or install and restart. Versions before 0.3.28 need the setup file from the renamed repository for their first upgrade. Stop manual recording before installing.
 
 Global shortcuts are suspended while the shortcut editor listens. Escape, closing the menu, or losing focus restores them; a timeout also restores them if the editor disconnects.
 
@@ -118,7 +118,7 @@ In-app NSIS updates now request restart on successful installation. The installe
 
 Unexpected replay-process exits trigger up to three retries, delayed by 2, 5, and 15 seconds. The retry budget resets after 30 seconds of stable capture. A restart is announced only after a completed video segment is available. The current error stays visible until recovery succeeds. Manual stop, cancelling a pending restart, and quitting cancel recovery. Failed manual recordings retain their segments for Save recording and are not replaced automatically.
 
-Stopped/retrying, restarted, and exhausted-retry notifications use the existing feedback overlay and respect its stream-proof setting. When Capture overlay is off, notifications update the app status and tray tooltip without creating an overlay WebView.
+Buffer recovery messages appear in a small bottom-right notification and respect the stream-proof setting. Under **Settings → General → Capture feedback**, set **Buffer recovery notifications** and **Buffer restart sound** independently. The sound plays when capturing resumes. Status and the tray tooltip show recovery progress.
 
 
 ### Audio recovery and faster playback (0.3.17)

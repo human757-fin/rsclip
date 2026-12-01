@@ -1,7 +1,7 @@
 {
   "productName": "Umbra Clips",
   "mainBinaryName": "UmbraClips",
-  "version": "0.3.27",
+  "version": "0.3.28",
   "identifier": "app.rsclip.desktop",
   "app": {
     "windows": []

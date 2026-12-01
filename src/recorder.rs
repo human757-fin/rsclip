@@ -343,6 +343,8 @@ impl Recorder {
       Some("autoBuffer") => general.auto_buffer = enabled,
       Some("startHidden") => general.start_hidden = enabled,
       Some("captureOverlay") => general.capture_overlay = enabled,
+      Some("recoveryNotifications") => general.recovery_notifications = Some(enabled),
+      Some("recoverySound") => general.recovery_sound = enabled,
       Some("overlayStreamProof") => general.overlay_stream_proof = enabled,
       Some("saveSounds") => general.save_sounds = enabled,
       Some("errorLogging") => general.error_logging = enabled,
@@ -364,7 +366,7 @@ impl Recorder {
     if startup_changed {
       self.launch_on_login = enabled;
     }
-    if (setting == Some("captureOverlay") && !enabled) || setting == Some("overlayStreamProof") {
+    if (matches!(setting, Some("captureOverlay" | "recoveryNotifications")) && !enabled) || setting == Some("overlayStreamProof") {
       let _ = self.feedback.send(OverlayEvent::Disable);
     }
     self.notice = "Settings saved".into();
@@ -593,7 +595,13 @@ impl Recorder {
 
   fn status_notification(&self, title: &'static str) {
     let _ = self.feedback.send(OverlayEvent::Status {
-      title, show_overlay: self.general.capture_overlay, stream_proof: self.general.overlay_stream_proof,
+      title, show_overlay: self.general.capture_overlay, stream_proof: self.general.overlay_stream_proof, compact: false,
+    });
+  }
+
+  fn recovery_notification(&self, title: &'static str) {
+    let _ = self.feedback.send(OverlayEvent::Status {
+      title, show_overlay: self.general.shows_recovery_notifications(), stream_proof: self.general.overlay_stream_proof, compact: true,
     });
   }
 
@@ -601,16 +609,16 @@ impl Recorder {
     if self.recovery.schedule(now) {
       if self.recovery.desktop_lost && self.recovery.attempts >= 3 {
         self.notice = "Waiting for the desktop to become capturable. Retrying every 30 seconds; Stop cancels recovery.".into();
-        if self.recovery.attempts == 3 { self.status_notification("Waiting for desktop capture"); }
+        if self.recovery.attempts == 3 { self.recovery_notification("Waiting for desktop capture"); }
       } else {
         self.notice = if self.recovery.desktop_lost {
           "Desktop capture interrupted. Reconnecting automatically."
         } else { "Replay buffer stopped. Automatic restart scheduled." }.into();
-        self.status_notification("Buffer stopped - retrying");
+        self.recovery_notification("Buffer stopped · retrying");
       }
     } else {
       self.notice = "Replay buffer could not recover after 3 attempts. Start it manually to try again.".into();
-      self.status_notification("Buffer stopped - restart failed");
+      self.recovery_notification("Buffer restart failed");
     }
   }
 
@@ -683,7 +691,8 @@ impl Recorder {
       self.recovery.pending_confirmation = false;
       self.error.clear();
       self.notice = "Replay buffer restarted. The replay history is filling again.".into();
-      self.status_notification("Buffer restarted");
+      self.recovery_notification("Replay buffer restarted");
+      if self.general.recovery_sound { desktop::play_recovery_sound(); }
     }
     if !self.error.is_empty() { crate::diagnostics::record("capture", &self.error); }
     if self.active() && self.recovery.running_since.is_some_and(|since| now.saturating_duration_since(since) >= Duration::from_secs(30)) {
@@ -1068,7 +1077,7 @@ impl Recorder {
     json!({
       "active": self.active(), "recovering": self.recovery.next.is_some() || self.recovery.pending_confirmation, "recording": self.recording.is_some(), "settings": self.settings, "error": self.error,
       "mixer": self.mixer_settings(), "audioSources": *self.sources.lock().unwrap(),
-      "general": { "autoBuffer": self.general.auto_buffer, "startHidden": self.general.start_hidden, "saveSounds": self.general.save_sounds, "captureOverlay": self.general.capture_overlay, "overlayStreamProof": self.general.overlay_stream_proof, "errorLogging": self.general.error_logging, "launchOnLogin": self.launch_on_login },
+      "general": { "autoBuffer": self.general.auto_buffer, "startHidden": self.general.start_hidden, "saveSounds": self.general.save_sounds, "captureOverlay": self.general.capture_overlay, "recoveryNotifications": self.general.shows_recovery_notifications(), "recoverySound": self.general.recovery_sound, "overlayStreamProof": self.general.overlay_stream_proof, "errorLogging": self.general.error_logging, "launchOnLogin": self.launch_on_login },
       "notice": self.notice, "hotkeyError": self.hotkey_error, "hotkeys": self.hotkeys, "available": self.ffmpeg, "mediaFolder": self.media.to_string_lossy(), "errorLog": self.log_path().to_string_lossy()
     })
   }

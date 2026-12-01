@@ -96,6 +96,8 @@ pub struct General {
   pub start_hidden: bool,
   pub save_sounds: bool,
   pub capture_overlay: bool,
+  pub recovery_notifications: Option<bool>,
+  pub recovery_sound: bool,
   pub overlay_stream_proof: bool,
   pub error_logging: bool,
   pub error_log_folder: Option<PathBuf>,
@@ -111,6 +113,8 @@ impl Default for General {
       start_hidden: false,
       save_sounds: true,
       capture_overlay: true,
+      recovery_notifications: None,
+      recovery_sound: false,
       overlay_stream_proof: true,
       error_logging: false,
       error_log_folder: None,
@@ -122,6 +126,10 @@ impl Default for General {
 }
 
 impl General {
+  pub fn shows_recovery_notifications(&self) -> bool {
+    self.recovery_notifications.unwrap_or(self.capture_overlay)
+  }
+
   pub fn load(path: &Path) -> Result<Self> {
     load_json(path)
   }
@@ -245,6 +253,17 @@ impl Encoding {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn recovery_feedback_inherits_old_overlay_and_can_be_set_independently() {
+    let legacy: General = serde_json::from_str(r#"{"captureOverlay":false}"#).unwrap();
+    assert!(!legacy.shows_recovery_notifications());
+    assert!(!legacy.recovery_sound);
+    let updated: General = serde_json::from_str(r#"{"captureOverlay":false,"recoveryNotifications":true,"recoverySound":true}"#).unwrap();
+    assert!(updated.shows_recovery_notifications());
+    assert!(updated.recovery_sound);
+    assert!(!updated.capture_overlay);
+  }
 
   #[test]
   fn stream_proof_defaults_on_and_persists_when_disabled() {

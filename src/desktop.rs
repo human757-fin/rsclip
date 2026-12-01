@@ -5,7 +5,7 @@ use std::{
 };
 use windows::{
   core::PCWSTR,
-  Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT},
+  Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_MEMORY, SND_NODEFAULT},
 };
 use windows_registry::CURRENT_USER;
 
@@ -17,6 +17,12 @@ pub fn launches_on_login() -> bool {
   CURRENT_USER
     .open(RUN_KEY)
     .is_ok_and(|key| std::iter::once(APP).chain(LEGACY_APPS).any(|name| key.get_string(name).is_ok()))
+}
+
+pub fn play_recovery_sound() {
+  unsafe {
+    let _ = PlaySoundW(windows::core::w!("SystemNotification"), None, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
+  }
 }
 
 pub fn set_launch_on_login(enabled: bool) -> Result<()> {

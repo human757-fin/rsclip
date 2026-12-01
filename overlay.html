@@ -10,6 +10,10 @@
   header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   header span { background: #609dfc; width: 8px; height: 8px; border-radius: 50%; }
   header small { margin-left: auto; color: #a2a8b2; }
+  .card.compact { display: flex; align-items: center; padding: 10px 12px; border: 1px solid #353942; border-radius: 9px; }
+  .compact header { margin: 0; }
+  .compact header span { flex: none; }
+  .compact header small { display: none; }
   img { display: block; width: 100%; height: 170px; border-radius: 6px; background: #10141b; object-fit: contain; }
   img[hidden] { display: none; }
 </style>
@@ -24,12 +28,14 @@
     window.renderFeedback = () => {
       const feedback = window.feedback;
       if (!feedback) return;
+      const card = document.querySelector(".card");
+      card.classList.toggle("compact", feedback.compact);
       if (shownId !== feedback.id) {
         shownId = feedback.id;
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          const card = document.querySelector(".card");
           for (const animation of card.getAnimations()) animation.cancel();
-          card.animate([{ transform: "translateY(-100%)" }, { transform: "translateY(0)" }],
+          card.animate(feedback.compact ? [{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }]
+            : [{ transform: "translateY(-100%)" }, { transform: "translateY(0)" }],
             { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
         }
       }

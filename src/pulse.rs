@@ -29,7 +29,8 @@ use windows::{
   },
 };
 
-const PULSE_URL: &str = "https://pulse.overclockd.shop";
+const UMBRA_URL: &str = "https://umbra.solarfyi.dev";
+const LEGACY_UMBRA_URL: &str = "https://pulse.overclockd.shop";
 const CHUNK_SIZE: usize = 8 * 1024 * 1024;
 const MAX_BYTES: u64 = 750_000_000;
 const MAX_QUEUE: usize = 8;
@@ -129,8 +130,8 @@ fn valid_clip_keys(keys: &BTreeMap<String, String>, user_id: &str) -> bool {
 
 impl Sharing {
   pub fn new(storage: PathBuf) -> Result<Self> {
-    let origin =
-      Url::parse(&std::env::var("UMBRA_PULSE_URL").unwrap_or_else(|_| PULSE_URL.into()))?;
+    let configured = std::env::var("UMBRA_URL").or_else(|_| std::env::var("UMBRA_PULSE_URL")).ok();
+    let mut origin = Url::parse(configured.as_deref().unwrap_or(UMBRA_URL))?;
     let local = matches!(origin.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
     if !(origin.scheme() == "https" || origin.scheme() == "http" && local)
       || origin.path() != "/"
@@ -141,7 +142,7 @@ impl Sharing {
       || origin.fragment().is_some()
     {
       bail!(
-        "Set UMBRA_PULSE_URL to an Umbra HTTPS origin, or an HTTP loopback origin for development."
+        "Set UMBRA_URL to an Umbra HTTPS origin, or an HTTP loopback origin for development."
       );
     }
     let client = Client::builder()
@@ -149,16 +150,22 @@ impl Sharing {
       .timeout(Duration::from_secs(90))
       .redirect(reqwest::redirect::Policy::none())
       .build()?;
+    if configured.is_none() && !client.get(origin.join("/api/health")?).timeout(Duration::from_secs(3)).send()
+      .and_then(|response| response.error_for_status()?.json::<Value>()).is_ok_and(|health| health["ok"] == true) {
+      origin = Url::parse(LEGACY_UMBRA_URL)?;
+    }
+    let hosted_pair = |value: &str| matches!(value, "https://umbra.solarfyi.dev/" | "https://pulse.overclockd.shop/");
     let (wake, incoming) = mpsc::sync_channel(1);
     let mut state = State::default();
     match fs::read(&storage) {
       Ok(encrypted) => match protect(&encrypted, false)
         .and_then(|bytes| Ok(serde_json::from_slice::<Connection>(&bytes)?))
       {
-        Ok(connection)
-          if connection.origin == origin.as_str()
+        Ok(mut connection)
+          if (connection.origin == origin.as_str() || hosted_pair(&connection.origin) && hosted_pair(origin.as_str()))
             && connection.grant.expires_at > chrono::Utc::now().timestamp_millis() =>
         {
+          connection.origin = origin.as_str().into();
           state.connection = Some(connection)
         }
         _ => state.notice = "Connect to Umbra again to send clips.".into(),
